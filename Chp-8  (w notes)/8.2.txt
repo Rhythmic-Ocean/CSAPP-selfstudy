@@ -1,0 +1,68 @@
+8.2.0:
+  -Process is an illusion?
+  -It's an instance of a program in execution, the context upon which a program runs. A state the program needs to run correctly.
+  -A state could include program’s code and data stored in memory, its stack, the contents of its general-purpose registers, its program counter, environment variables, and the set of 
+    open file descriptors.
+  -A process provides:
+    An independent logical control flow giving program an illusion that it has exclusive rights to a processor
+    An independent personal addressing space giving illusion that it has all the memory
+
+8.2.1
+  Logical flow:
+    The "flow" in which the CPU executes a program?? One instruction at a time (may be)
+
+8.2.2
+  Concurrency:
+    When program X starts after Y starts and before Y finishes or vice versa then X and Y are said to be running concurrently. 
+    Each time period where a process executes a portion of it's flow is called time slice
+    Concurrency can happen in a single processor as long as 2 flows are happing the the same time, even intermettendly. 
+    Parallelism happens w 2 cores when 2 flows run concurrently at the same, it's a proper subset of concurrency
+
+8.2.3
+  Private adress space:
+    On a machine with n bit address we have 2^n possible address space
+    Eerything above 2^48 - 1 is kernel space, below is user space with stack and heap and elf segments. starts at 0x400000 ends at 2^48-1
+    Gives illusion to a program that it's the only thing in the system using the entire memory
+
+8.2.4
+  User and kernel mode:
+    -There's a mode bit in the processor that tells the privilgae that a process currently enjoys. 
+    -One of the only way for a application to go kernel mode is go trigger a inturrupt, trap or fault which will set the mode bit and call the exceptional hander which runs in kernel
+      mode, and when it returns kernel to user happens
+    -We can use /proc to access kernel data structures eg:
+      cat /proc/cpuinfo
+    -There's /sys file system too
+
+8.2.5
+  Context switch:
+    -context: the state which the kernel needs to start some process, consist of values of register, flages, stacks, PC, page table (that maps vaddr to paddr), process table (has 
+      metadata of a process), file table (info abt every file the process opened) and stuff needed for a typical process
+    -scheduling: when cpu decides it time to stop and store context of current process and do some work for some other process, handled by a scheduler
+                the mechanism when the cpu transfer control from current to next process is context switching
+    -context switch: In 3 steps:
+                        -saves current process's context
+                        -restores saved context of some previously preempted process
+                        -passes control to this newly restored process
+    -can occur in usually 2 ways: 
+                            -when a process does sys call, and the program has to wait for some data to arrive or smthing. The processerwill jsut leave the processand context switch
+                                to smthing else
+                            -can occur as a result of intrrupt as every system has a timer inturrupt of every 1ms to 10ms. The process can decide that it has run this process long 
+                                enough and switch to smthing else
+
+8.3
+  Syscall error hadling:
+    eg for fork:
+      void unix_error(char *msg) /* Unix-style error */
+      {
+      fprintf(stderr, "%s: %s\n", msg, strerror(errno));
+      exit(0);
+      }
+      pid_t Fork(void)
+      {
+      pid_t pid;
+    
+      if ((pid = fork()) < 0)
+      unix_error("Fork error");
+      return pid;
+      }
+    NOTE; a syscall function returns a negative value if there's an error!!

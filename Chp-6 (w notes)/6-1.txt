@@ -1,0 +1,93 @@
+@@@@6.1
+SRAM - static RAM faster and more expensive than DRAM (Dynamic RAM)
+DRAM is ussed for main memory and graphic buffer
+SRAM uses 6 MOSFT transistors to stored a single bit with 2 cmos inverter acting as the actual memory and 2 access mosfet for read/write and access
+SRAM using 6 transister is extremly bitstable, but at the same time big and expensive
+
+####DRAM:
+DRAM stores each bit on a charged capacitor so they are a lot more unstable but it can be made very dense
+A lot of sources of leakage in dram with it losing charges within a few microseconds but with clock cycles measured in nano seconds, we can read and rewrite into it
+
+A DRAM chip has d supercells each with w DRAM cells capable of holding a total of dw amount of info
+supercells are organized into r and c rows and columns where rc = d with each supercell having address (i,j) where i is row and j is column OF the supercell
+NOTE: r,c is row and column of supercell in dram, i,j is row and columns of cells in supercell
+
+Each dram is connected to a set of pins. In the book example of a dram with 16 supercells with each supercell stroing 8 bits (d = 16, w = 8) (r = 4, c = 4), we had a total of 10 pins, 8 bits for data transfer (1 supercell at a time) and 2 bits(to first address row cuz 2 = 10 in binary, and then address columns) for row and column addressing. Each pin can store 1 bit of data
+
+There's a seperate memory controller for controlling the info to and from DRAM called memory controller. SAY the cpu wants the byte at row 2 and column 1, the mem controller first sends 2 to DRAM and DRAM puts row 2 into it's memory buffer, then the controller sends 1 to DRAM and DRAM finally sends out the supercell (2,1) to the mem controller
+
+The memory is therefore stored in 2D array way instead of linearly. It's so we can use less pins but might slow our access time.
+NOTE: RAS - Row Address Strobe
+      CAS - Column Address Strobe
+
+####MEMORY MODULES:
+DRAMS are packed into memory module, like a core i7 system suing 240 pins dual inline memory module (DIMM) which transfer data to and fro from mem controller in 64 bit chunks
+So if mem controller wants to store 64 bit data, it sends the data along with supercell address (i, j). And if each supercell is 1 byte (8 bits), eah supercell with store 8 bit of that data in (i,j ) supercell as asked by the mem controller. And when it asks for (i, j) data, each DRAM chip spits out data at it's supercell at (i,j)
+
+Main memory can be aggregated by connecting multiple memory modules to he memory controller. In this case, when the controller receives an address A, the controller selects the module k that contains A, converts A to its (i, j ) form, and sends (i, j ) to module k.
+
+Types of DRAM: FPM DRAM, EDO DRAM, SD DRAM, DDR SD DRAM, VRAM
+
+####NON VOLATILE MEMORY:
+
+NOTE: ROMs are named ROM for historical reasons only. Some of them can be written to as well
+
+Types of ROM: PROM (can't be erased), EROM (can be erased with UV like a 1000 times), EEPROM(can be erased electrically) -> inspiration for flash drives
+
+Programs stored in ROM are called firmwares that run when computer first start up, like BIOS (basic input/ output) or more complicates stuff for more complicated devices
+
+####Accessing main memory:
+Data flows back and forth thru main memory and cpu thru series of electrical conduits called bus, and these transactions are called bus transaction. There's read and write transactions too.
+
+The bus contains parallel wire that transfers data, control and address signal. data and address signla might be along the same wiring. The control wires carry signals that synchronize the transaction
+and identify what kind of transaction is currently being performed.
+
+when we do: mov A, %rbx (where A is a main mem address)
+  bus interfact in the CPU initiates the transaction. The cpu sends the request thru system bus to I/O bridge. The I/O bridge translates the request and sends it to DRAM thru memory bus who then send stuff back thru the same memory bus to IO bridge and IO bridge sends it back thru system bus which the bus interface of CPU reads.
+  the reverse happens when we do mov %rbx, A
+
+####Disk Drive:
+A lot of moving parts, there's platter with 2 surfaces attached to a center rotating rod all enclosed in an airtight box. The surfaces are partitioned by tracks and each track is partitioned into sectors. Sectors are the lowest memory units that the OS reads/write from. Inner tracks have lower number of sectors and out tracks have more sectors. The read write head of the hard disk does the read/write operations. There are multiple platters, so the read/write arms are arranged in vertical order. 
+The read/write head flies over a thin cousion of air about 0.1microns above the disk, so even a small dust can destroy the head. It can read/write in sectors. The access time for sectors have 2 components:
+  Seek time : how long does it take for head to seek the sector location, typical 6-9ms but can be 20ms worst case
+  ROtation latancy : how long it has to wait for bit to come under it's head after it has positioned itself, worst case it just misses it.
+                    Time (max rotatation) = (1/RPM)*60sec
+                    Time(avg rotation latancy) = max rotataion time / 2
+  Transfer time : time required to read/write a sector starting from first bit. Depends on rotation bits and sector per tracks
+
+  For a typical disk, transfer time is negligible compared to the other two, but total comes out to be about thousands of times slower than DRAM and millions of time slower than SRAM, So just first byte takes the longest the rest bytes from the sector's essentially free
+
+####Logical Disk blocks
+Modern disks are complicated so to OS it's presented as an B sized array of sector sized logical blocks 0, 1, 2, .... B-1. A firmware device on disk package called disk controller keeps a mapping of that, and translates it to surface, track, sector triple that uniquly idenfies the physical location of a sector
+
+Hardware on the controller interprets this triple to move the heads to the appropriate cylinder, waits for the sector to pass under the head, gathers up the bits sensed by the head into a small memory buffer on the controller, and copies them into main memory.
+
+Before a disk can be used to store data, it must be formatted by the disk controller. This involves filling in the gaps between sectors with information that identifies the sectors identifying any cylinders with surface defects and taking them out of action, and setting aside a set of cylinders in each zone as spares that can be called into action if one or more cylinders in the zone goes bad during the lifetime of the disk. The formatted capacity quoted by disk manufacturers is less than the maximum capacity because of the existence of these spare cylinders
+
+####Connecting I/O devices:
+slower than system or memory bus but can accomodate a wider variety of stuff. Types include:
+    -USB (universal serial bus) is a popular conduit for connecting io devices
+    -Graphics Adapater  contains hardware and software logic that is responsible for painting the pixels on the display monitor on behalf of the CPU.
+    -Host bus adapter that can connect one or more devices to the IO bus using protocals in host pus adaptor like SCSI or SATA. Former is faster and can connect multiple disk drives 
+     while latter can only do one and is slower but cheaper
+    -We also have network adapaters that can be connected to io bus
+
+####Example of CPU interacting with I/O device:
+-There's a place in main memory which is reserved for I/O device communications. Address in that space are allocated to those devices when they are connected to I/O ports. This space 
+  is where CPU writes instruction for that hardware and upon seeing the instruction it performs it and sends an inturrupt signal to the cpu (if it asks for it in the instruction) 
+  once it's done.
+-Every device except the CPU and the  main memory itself is called I/O device, including hard drive and stuff
+-When CPU wants something from hard drive it first needs that that stuff in the main memory. And like every IO device harddrive also has a memory space allocated for itself in main 
+  meory fro communication from CPU. Say it's the location 0xa. CPU writs the instructions: initiate read with some other parameter liek weather to inturrupt after it finishes, 
+                                                                                      the logical block where it is which is translater by disk controllor to correct physical address 
+                                                                                      indicating to write the stuff down in certain place of main memory
+-After sending those instruction out it's way CPU continues doing other stuff cuz it might take upto 16ms for this task to complete and by then it could complte 16 million instruction
+-Finally after it's complete inturrupt signal is sent by the disk driver to CPU, which the CPU respods to, takes care of and retun back to where it wascertain 
+
+####SSD (Solid State Drive):
+-Has a flash transition layer which is similar to disk controller in hard drive that controls how the OS interacts with the disck drives
+-Consists of blocks and pages, pages are 512 bytes - 4KB and blocks have 32-128 pages so typically about 16KB - 512 KB
+-Writing is slower than reading because writing involves erasing, and each space can only be erased about 100k times, however there's some logic to how the earsure is done leading to
+  ssd having years of life
+
+

@@ -1,0 +1,234 @@
+
+main:     file format elf64-x86-64
+
+
+Disassembly of section .init:
+
+000000000040033c <_init>:
+  40033c:	f3 0f 1e fa          	endbr64
+  400340:	48 83 ec 08          	sub    $0x8,%rsp
+  400344:	48 8b 05 95 2c 00 00 	mov    0x2c95(%rip),%rax        # 402fe0 <__gmon_start__@Base>
+  40034b:	48 85 c0             	test   %rax,%rax
+  40034e:	74 02                	je     400352 <_init+0x16>
+  400350:	ff d0                	call   *%rax
+  400352:	48 83 c4 08          	add    $0x8,%rsp
+  400356:	c3                   	ret
+
+Disassembly of section .plt:
+
+0000000000400360 <putchar@plt-0x10>:
+  400360:	ff 35 8a 2c 00 00    	push   0x2c8a(%rip)        # 402ff0 <_GLOBAL_OFFSET_TABLE_+0x8>
+  400366:	ff 25 8c 2c 00 00    	jmp    *0x2c8c(%rip)        # 402ff8 <_GLOBAL_OFFSET_TABLE_+0x10>
+  40036c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000400370 <putchar@plt>:
+  400370:	ff 25 8a 2c 00 00    	jmp    *0x2c8a(%rip)        # 403000 <putchar@GLIBC_2.2.5>
+  400376:	68 00 00 00 00       	push   $0x0
+  40037b:	e9 e0 ff ff ff       	jmp    400360 <_init+0x24>
+
+0000000000400380 <malloc@plt>:
+  400380:	ff 25 82 2c 00 00    	jmp    *0x2c82(%rip)        # 403008 <malloc@GLIBC_2.2.5>
+  400386:	68 01 00 00 00       	push   $0x1
+  40038b:	e9 d0 ff ff ff       	jmp    400360 <_init+0x24>
+
+Disassembly of section .text:
+
+0000000000400390 <_start>:
+  400390:	f3 0f 1e fa          	endbr64
+  400394:	31 ed                	xor    %ebp,%ebp
+  400396:	49 89 d1             	mov    %rdx,%r9
+  400399:	5e                   	pop    %rsi
+  40039a:	48 89 e2             	mov    %rsp,%rdx
+  40039d:	48 83 e4 f0          	and    $0xfffffffffffffff0,%rsp
+  4003a1:	50                   	push   %rax
+  4003a2:	54                   	push   %rsp
+  4003a3:	45 31 c0             	xor    %r8d,%r8d
+  4003a6:	31 c9                	xor    %ecx,%ecx
+  4003a8:	48 c7 c7 7e 05 40 00 	mov    $0x40057e,%rdi
+  4003af:	ff 15 23 2c 00 00    	call   *0x2c23(%rip)        # 402fd8 <__libc_start_main@GLIBC_2.34>
+  4003b5:	f4                   	hlt
+  4003b6:	66 2e 0f 1f 84 00 00 	cs nopw 0x0(%rax,%rax,1)
+  4003bd:	00 00 00 
+
+00000000004003c0 <_dl_relocate_static_pie>:
+  4003c0:	f3 0f 1e fa          	endbr64
+  4003c4:	c3                   	ret
+  4003c5:	66 2e 0f 1f 84 00 00 	cs nopw 0x0(%rax,%rax,1)
+  4003cc:	00 00 00 
+  4003cf:	90                   	nop
+
+00000000004003d0 <deregister_tm_clones>:
+  4003d0:	b8 18 30 40 00       	mov    $0x403018,%eax
+  4003d5:	48 3d 18 30 40 00    	cmp    $0x403018,%rax
+  4003db:	74 13                	je     4003f0 <deregister_tm_clones+0x20>
+  4003dd:	b8 00 00 00 00       	mov    $0x0,%eax
+  4003e2:	48 85 c0             	test   %rax,%rax
+  4003e5:	74 09                	je     4003f0 <deregister_tm_clones+0x20>
+  4003e7:	bf 18 30 40 00       	mov    $0x403018,%edi
+  4003ec:	ff e0                	jmp    *%rax
+  4003ee:	66 90                	xchg   %ax,%ax
+  4003f0:	c3                   	ret
+  4003f1:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+  4003f8:	00 00 00 00 
+  4003fc:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000400400 <register_tm_clones>:
+  400400:	be 18 30 40 00       	mov    $0x403018,%esi
+  400405:	48 81 ee 18 30 40 00 	sub    $0x403018,%rsi
+  40040c:	48 89 f0             	mov    %rsi,%rax
+  40040f:	48 c1 ee 3f          	shr    $0x3f,%rsi
+  400413:	48 c1 f8 03          	sar    $0x3,%rax
+  400417:	48 01 c6             	add    %rax,%rsi
+  40041a:	48 d1 fe             	sar    $1,%rsi
+  40041d:	74 11                	je     400430 <register_tm_clones+0x30>
+  40041f:	b8 00 00 00 00       	mov    $0x0,%eax
+  400424:	48 85 c0             	test   %rax,%rax
+  400427:	74 07                	je     400430 <register_tm_clones+0x30>
+  400429:	bf 18 30 40 00       	mov    $0x403018,%edi
+  40042e:	ff e0                	jmp    *%rax
+  400430:	c3                   	ret
+  400431:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+  400438:	00 00 00 00 
+  40043c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000400440 <__do_global_dtors_aux>:
+  400440:	f3 0f 1e fa          	endbr64
+  400444:	80 3d c9 2b 00 00 00 	cmpb   $0x0,0x2bc9(%rip)        # 403014 <completed.0>
+  40044b:	75 13                	jne    400460 <__do_global_dtors_aux+0x20>
+  40044d:	55                   	push   %rbp
+  40044e:	48 89 e5             	mov    %rsp,%rbp
+  400451:	e8 7a ff ff ff       	call   4003d0 <deregister_tm_clones>
+  400456:	c6 05 b7 2b 00 00 01 	movb   $0x1,0x2bb7(%rip)        # 403014 <completed.0>
+  40045d:	5d                   	pop    %rbp
+  40045e:	c3                   	ret
+  40045f:	90                   	nop
+  400460:	c3                   	ret
+  400461:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+  400468:	00 00 00 00 
+  40046c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000400470 <frame_dummy>:
+  400470:	f3 0f 1e fa          	endbr64
+  400474:	eb 8a                	jmp    400400 <register_tm_clones>
+
+0000000000400476 <basic_memset>:
+  400476:	55                   	push   %rbp
+  400477:	48 89 e5             	mov    %rsp,%rbp
+  40047a:	48 89 7d b8          	mov    %rdi,-0x48(%rbp)
+  40047e:	89 75 b4             	mov    %esi,-0x4c(%rbp)
+  400481:	48 89 55 a8          	mov    %rdx,-0x58(%rbp)
+  400485:	48 c7 45 f8 00 00 00 	movq   $0x0,-0x8(%rbp)
+  40048c:	00 
+  40048d:	48 c7 45 d0 08 00 00 	movq   $0x8,-0x30(%rbp)
+  400494:	00 
+  400495:	8b 45 b4             	mov    -0x4c(%rbp),%eax
+  400498:	88 45 cf             	mov    %al,-0x31(%rbp)
+  40049b:	48 8b 45 b8          	mov    -0x48(%rbp),%rax
+  40049f:	48 89 45 f0          	mov    %rax,-0x10(%rbp)
+  4004a3:	eb 16                	jmp    4004bb <basic_memset+0x45>
+  4004a5:	48 8b 45 f0          	mov    -0x10(%rbp),%rax
+  4004a9:	48 8d 50 01          	lea    0x1(%rax),%rdx
+  4004ad:	48 89 55 f0          	mov    %rdx,-0x10(%rbp)
+  4004b1:	8b 55 b4             	mov    -0x4c(%rbp),%edx
+  4004b4:	88 10                	mov    %dl,(%rax)
+  4004b6:	48 83 45 f8 01       	addq   $0x1,-0x8(%rbp)
+  4004bb:	48 8b 45 f0          	mov    -0x10(%rbp),%rax
+  4004bf:	ba 00 00 00 00       	mov    $0x0,%edx
+  4004c4:	48 f7 75 d0          	divq   -0x30(%rbp)
+  4004c8:	48 89 d0             	mov    %rdx,%rax
+  4004cb:	48 85 c0             	test   %rax,%rax
+  4004ce:	74 0a                	je     4004da <basic_memset+0x64>
+  4004d0:	48 8b 45 f8          	mov    -0x8(%rbp),%rax
+  4004d4:	48 3b 45 a8          	cmp    -0x58(%rbp),%rax
+  4004d8:	72 cb                	jb     4004a5 <basic_memset+0x2f>
+  4004da:	0f b6 45 cf          	movzbl -0x31(%rbp),%eax
+  4004de:	48 89 45 e8          	mov    %rax,-0x18(%rbp)
+  4004e2:	c7 45 e4 00 00 00 00 	movl   $0x0,-0x1c(%rbp)
+  4004e9:	eb 11                	jmp    4004fc <basic_memset+0x86>
+  4004eb:	48 c1 65 e8 08       	shlq   $0x8,-0x18(%rbp)
+  4004f0:	0f b6 45 cf          	movzbl -0x31(%rbp),%eax
+  4004f4:	48 09 45 e8          	or     %rax,-0x18(%rbp)
+  4004f8:	83 45 e4 01          	addl   $0x1,-0x1c(%rbp)
+  4004fc:	83 7d e4 06          	cmpl   $0x6,-0x1c(%rbp)
+  400500:	7e e9                	jle    4004eb <basic_memset+0x75>
+  400502:	48 8b 45 b8          	mov    -0x48(%rbp),%rax
+  400506:	48 89 45 d8          	mov    %rax,-0x28(%rbp)
+  40050a:	48 8b 45 f8          	mov    -0x8(%rbp),%rax
+  40050e:	48 c1 e0 03          	shl    $0x3,%rax
+  400512:	48 01 45 d8          	add    %rax,-0x28(%rbp)
+  400516:	eb 1b                	jmp    400533 <basic_memset+0xbd>
+  400518:	48 8b 45 d8          	mov    -0x28(%rbp),%rax
+  40051c:	48 8d 50 08          	lea    0x8(%rax),%rdx
+  400520:	48 89 55 d8          	mov    %rdx,-0x28(%rbp)
+  400524:	48 8b 55 e8          	mov    -0x18(%rbp),%rdx
+  400528:	48 89 10             	mov    %rdx,(%rax)
+  40052b:	48 8b 45 d0          	mov    -0x30(%rbp),%rax
+  40052f:	48 01 45 f8          	add    %rax,-0x8(%rbp)
+  400533:	48 8b 45 a8          	mov    -0x58(%rbp),%rax
+  400537:	48 2b 45 d0          	sub    -0x30(%rbp),%rax
+  40053b:	48 83 e8 01          	sub    $0x1,%rax
+  40053f:	48 39 45 f8          	cmp    %rax,-0x8(%rbp)
+  400543:	72 d3                	jb     400518 <basic_memset+0xa2>
+  400545:	48 8b 45 b8          	mov    -0x48(%rbp),%rax
+  400549:	48 89 45 f0          	mov    %rax,-0x10(%rbp)
+  40054d:	48 8b 45 f8          	mov    -0x8(%rbp),%rax
+  400551:	48 01 45 f0          	add    %rax,-0x10(%rbp)
+  400555:	eb 17                	jmp    40056e <basic_memset+0xf8>
+  400557:	48 8b 45 f0          	mov    -0x10(%rbp),%rax
+  40055b:	48 8d 50 01          	lea    0x1(%rax),%rdx
+  40055f:	48 89 55 f0          	mov    %rdx,-0x10(%rbp)
+  400563:	0f b6 55 cf          	movzbl -0x31(%rbp),%edx
+  400567:	88 10                	mov    %dl,(%rax)
+  400569:	48 83 45 f8 01       	addq   $0x1,-0x8(%rbp)
+  40056e:	48 8b 45 f8          	mov    -0x8(%rbp),%rax
+  400572:	48 3b 45 a8          	cmp    -0x58(%rbp),%rax
+  400576:	72 df                	jb     400557 <basic_memset+0xe1>
+  400578:	48 8b 45 b8          	mov    -0x48(%rbp),%rax
+  40057c:	5d                   	pop    %rbp
+  40057d:	c3                   	ret
+
+000000000040057e <main>:
+  40057e:	55                   	push   %rbp
+  40057f:	48 89 e5             	mov    %rsp,%rbp
+  400582:	48 83 ec 30          	sub    $0x30,%rsp
+  400586:	48 c7 45 f0 04 00 00 	movq   $0x4,-0x10(%rbp)
+  40058d:	00 
+  40058e:	48 8b 45 f0          	mov    -0x10(%rbp),%rax
+  400592:	48 89 c7             	mov    %rax,%rdi
+  400595:	e8 e6 fd ff ff       	call   400380 <malloc@plt>
+  40059a:	48 89 45 e8          	mov    %rax,-0x18(%rbp)
+  40059e:	48 8b 55 f0          	mov    -0x10(%rbp),%rdx
+  4005a2:	48 8b 45 e8          	mov    -0x18(%rbp),%rax
+  4005a6:	be 41 00 00 00       	mov    $0x41,%esi
+  4005ab:	48 89 c7             	mov    %rax,%rdi
+  4005ae:	e8 c3 fe ff ff       	call   400476 <basic_memset>
+  4005b3:	48 89 45 e0          	mov    %rax,-0x20(%rbp)
+  4005b7:	48 8b 45 e0          	mov    -0x20(%rbp),%rax
+  4005bb:	48 89 45 d8          	mov    %rax,-0x28(%rbp)
+  4005bf:	c7 45 fc 00 00 00 00 	movl   $0x0,-0x4(%rbp)
+  4005c6:	eb 1e                	jmp    4005e6 <main+0x68>
+  4005c8:	8b 45 fc             	mov    -0x4(%rbp),%eax
+  4005cb:	48 63 d0             	movslq %eax,%rdx
+  4005ce:	48 8b 45 d8          	mov    -0x28(%rbp),%rax
+  4005d2:	48 01 d0             	add    %rdx,%rax
+  4005d5:	0f b6 00             	movzbl (%rax),%eax
+  4005d8:	0f b6 c0             	movzbl %al,%eax
+  4005db:	89 c7                	mov    %eax,%edi
+  4005dd:	e8 8e fd ff ff       	call   400370 <putchar@plt>
+  4005e2:	83 45 fc 01          	addl   $0x1,-0x4(%rbp)
+  4005e6:	48 8b 45 f0          	mov    -0x10(%rbp),%rax
+  4005ea:	39 45 fc             	cmp    %eax,-0x4(%rbp)
+  4005ed:	7c d9                	jl     4005c8 <main+0x4a>
+  4005ef:	bf 0a 00 00 00       	mov    $0xa,%edi
+  4005f4:	e8 77 fd ff ff       	call   400370 <putchar@plt>
+  4005f9:	b8 00 00 00 00       	mov    $0x0,%eax
+  4005fe:	c9                   	leave
+  4005ff:	c3                   	ret
+
+Disassembly of section .fini:
+
+0000000000400600 <_fini>:
+  400600:	f3 0f 1e fa          	endbr64
+  400604:	48 83 ec 08          	sub    $0x8,%rsp
+  400608:	48 83 c4 08          	add    $0x8,%rsp
+  40060c:	c3                   	ret

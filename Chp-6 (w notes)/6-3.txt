@@ -1,0 +1,27 @@
+-level k memory serves as cache for memory at level k+1
+-transfer of data takes place in block sizes, L0 (Cpu registers) take data in word size (32 bits) from L1, L1 might take a couple more bytes from L2, L2 might take tens of bytes from L3, L3 might takes hundreds from L4 (main memory), L4 might take in thousands of bytes or megabytes from L5(disk driver) and so on...
+Cache Hit:
+-when cpu looks for data d and it's in cache at level k we have a cache hit
+Cache miss:
+-If not we have a miss
+
+Types of cache misses:
+compulsary/ cold misses: WHen memory is justs starting up. This is inevitible type of miss
+capacity miss
+confilct miss
+
+When there's so cache miss at level k it must implement some placement policy to determine where the block it retrived from level k+1, most flexible is to do random placement but 
+that's too expensive caches closer to CPU. If level k+1 has 16 blocks and level k has 4 then level k can implement i%4 placement policy so now:
+    Spot 0: Can be used by Houses 0, 4, 8, 12.
+    Spot 1: Can be used by Houses 1, 5, 9, 13.
+    Spot 2: Can be used by Houses 2, 6, 10, 14.
+    Spot 3: Can be used by Houses 3, 7, 11, 15.
+  So if we require memory at block 0 and 1 at level k+1 inside a loop we will always miss because both can only be placed at spot 0 of level k cache. So despite having enough space
+  we will have this misses and this is conflict miss.
+
+  Inside a nested loop if we are working on the same set of instruction again and again those instruction as usually stored in sequence and is called working set. However if they are 
+  too big to be held on level k memory we will have a lot of cache miss due to larger size of instruction. This is capacity miss.
+
+  Exploiting temporal locality: If we use the same set of stuff again and again there's higher chance it's in the cache so higher chance of cache hit
+  Exploiting spatial locality: If we use the set of stuff near the stuff we just used, there's a high chance it's in the cache already because memory are transferred in blocks between
+                               various memories

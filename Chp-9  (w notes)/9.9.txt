@@ -1,0 +1,203 @@
+Dynamic Memory Allocation
+9.9.0
+  -Dynamic Memory Allocator maintains an area in the virtual address space known as heap, can vary by system but it's mostly deman zero memory and begins immeidatly after the 
+    unitialized data area and grows upwards
+  -For each process kernel maintains a variable brk that points to the top of the heap
+  -An allocator maintains a heap as a container of various size blocks of memory that can be either allocated or freed
+  -two way to do it:
+    explicit allocation/ deallocation: thru malloc/free and new/delete
+    implicit allocation/ deallocation: thru garbage collectors
+
+9.9.1
+  C's malloc :
+    #include <stdlib.h>
+    void *malloc(size_t size);
+
+  -returns pointer to a block of memory that is of at leat given size and suitably aligned. eg: 8 bit aligned for 32 bits and 16 bit aligned for 64 bits systems
+  -does not initialize the block of memory upon declaration  and if u wanna auto initaite it use calloc
+  -on error will return NULL and set errno
+
+  Underlying malloc is either mmap or sbark, malloc uses sbrk 
+    #include <unistd.h>
+    -void *sbrk(intptr_t inc); -> increments the position of brk that points at the top of the heap by inc amount if success it will return old value of the brk i.e newly allocated 
+                                blcok in heap otherwise returns -1 and sets errno to ENOMEM
+        negative value is also possible, it will shrink the heap and give you the address of the old block. 
+  
+  NOTE: malloc uses mmap for larger mem allocation cuz that only allows mem allocations in multiple of 4KB, if required mem is less tahn 4KB then sbrk is usually used
+
+  free:
+    void free(void *ptr);
+      ptr must point to the block of the mem we malloced, calloced or realloced otherwise free is undefined
+
+9.9.3
+  Requirement of an allocator:
+    Handling arbitary request, does not matter which order allocate or deallocate is called
+    Giving immeidate response, so not trying to arrange memory for performance stuff
+    Using only heap
+    Aligning blocks, so any kinda of data types can be heald, 8 bytes for 32 bit sys and 16 bytes for 64 bits
+    Cannot modify or change a block's location once it's allocated, only touch free blocks for those purposes
+
+  Goals of an allocator:
+    -maximum throughput: so a sequence of malloc and free should happen as fast as possible
+    -maximum memory utilization: so the ratio of total max payload by current heap size (non decreasing so max size of this heap ever?) should be close to 1 if possible
+    Doing both is hard apparantly
+
+9.9.4
+  Fragmentation:
+    Internal fragmentation: when size of any allocated block is larger than the payload
+    External fragmentation: when requested size of blocks is larger than any contegious blocks of memory that's free, so we need to request kernel for new memory block even thought
+                            the total aggregate free blocks would more than meet our demands (they are just not together) -> depends on future requests, cannot be determined if it 
+                            exists just by looking at the existing heap)
+    For external fragmentation we prefer larger chunks of smaller number of memory than smaller chunks and larger number of memories
+
+9.9.5
+  Simplest allocator:
+    imagine heap's a large array of bytes with p pointing at the beginning, every time a user requests some allocation of size s, we store current value of p in the stack, then
+      we just increment the value of p by size s, and have malloc return the value of old p from the stack
+    and for free, we just do nothing and return
+    it's extremly fast but very bad utilization, cuz we are literally not freening anything, and not even talking care of alignment stuffs
+    So a good allocator should have these features:
+      keeping track of free blocks
+      choosing an appropriate free blocks from the list to place the newely allocated block
+      after newly allocated some part of free block what to do w the rest?
+      what to do with the block that just got freed
+
+9.9.6
+  Implicit Free list:
+    -The block size, and the information about weather it's allocated or not is stored in the block itself
+    -Such block contains a header and info about weather it's allocated or no in terms on a bit value, followed by the block payload and some padding to meet alignment requirement
+      or to lessen external fragmentation.
+    -Alignement requirement (8 for 32 bit systems and 16 for 64 bit systems) might not be requirement in some system but C standarded says it's malloc should be aligned in such way
+    -If there's alignement (say 8 for 32 bit system) then the last 3 bits will be 0, so only 29 bits are used to store info about block size, and rest of them are used for allocated
+      or not. eg:
+        for a 24 bytes block, (0x18) if it's allocated we say:
+            0x18 | 0x1 = 0x19 -> means it's allocated 
+        if it's not allocated:
+            0x18 | 0x0 = 0x18  -> means it's free
+    -implicit free list, while very simple can be very slow! Since the allocator would need to traverse every block to figure out if a block is free/allocated to find a appropriate
+      size block, do this by going to fist location, seeing if it's allocated/free, if not free or not required size go to next block by adding current block's size and so on...
+
+9.9.7
+  Placing allocated blocks:
+    when requesting a block of k bytes, the allocator uses various placement policies as a guideline to to search for an allocable blocks:
+      -first fit: starts at the beginning and returns the first block that fits -> an adv: leaves large free blocks at end but small splinters at the starting ares
+      -next fit: starts from where the last search left off and returns the first block that fits -> can be significally faster but can have worse memory utilization
+      -best fit: searches every free block and returns the smallest block that fits -> best mem utilization, but really slow
+
+9.9.8
+  Splitting free blocks:
+    -another policy decision, after allocator finds a free block should it allocate the entireity of it? Then it might result in internal fragmentation, but if it splits the block, 
+      making one allocable and another free. But that could result in more complexity and external fragmentation
+
+9.9.9
+  -If allocator is unable to find free blocks, it can coalesce smaller adjescent free bloks to make a larger free block, but if that doesn't work too then it has to increase the 
+    heap's size by incrementing brk using sbrk function
+
+9.9.10
+  -false fragmentation: when we free a block right beside another free block, but since they are different block our allocator looks at them individually and not as a single block 
+    even if they are side by side
+  -to resolve it we do free block colaseing, there are tow policies for it, immediate or deffered. Former meaning as soon as the free block is available we coalesce latter meaning
+    we deffer until some later time or only coalescing when we need a new block and can't find anything appropriate. Then we do coalescing for everything
+
+9.9.11
+  Coalescing technique with boundry tags:
+    -when coalescing two blocks, for next block we can just check it's header to determine if it's free and if it is then coalesce it with current block
+    -but for coalescing previous block it's not as easy so comes boundry tag, both at the header and footer of the block
+    -but boundry tag can take space that would be allocated to payload otherwise, so we only put boundry tag for blocks if they are free, if they are taken then don't
+
+9.9.12
+  Creating a general purpose allocator:
+    memlib.c: -> basic structure of the allocator
+
+      #include <errno.h>
+      #include <stdio.h>
+      #include <stdlib.h>
+
+      static char *mem_heap;
+      static char *mem_brk;
+      static char *mem_max_addr;
+
+      #define MAX_HEAP 1024
+
+      void mem_init(void) {
+        mem_heap = (char *)malloc(MAX_HEAP);
+        mem_brk = (char *)mem_heap;
+        mem_max_addr = (char *)(mem_heap + MAX_HEAP);
+      }
+    /*
+    * mem_sbrk - Simple model of the sbrk function. Extends the heap
+    * by incr bytes and returns the start address of the new area. In
+    * this model, the heap cannot be shrunk.
+    */
+
+      void *mem_sbrk(int incr) {
+        char *old_brk = mem_brk;
+
+        if ((incr < 0) || ((mem_brk + incr) > mem_max_addr)) {
+          errno = ENOMEM;
+          fprintf(stderr, "ERROR: mem_sbrk failed!! Ran out of memory...\n");
+          return (void *)-1; // basically turns on all the bits under the hood
+                            // (pointer is in two's complement and -1 means all
+                            // truned on), gurenteeing a value that's impossible
+        }
+        mem_brk += incr;
+        return (void *)old_brk;
+      }
+
+    our allocator will have some padding to make it double word aligned, some prologue with a dummy header and footer so the first allocated block knows there's a footer and it's 
+      occupied (as a boundry), there's also an epiloge block at the end that's 0 allocated to signify the end of the block. It's basically a block that has size = 0, so allocator 
+      stops moving forward and just stores 0x000000000001, so a block doesn't go beyond it too
+
+9.9.13
+  Explicity free list:
+    -using some sort of data structure to store block's location and their status. Much less time.
+    -a doubly linked list is maintained inside the payload area of a block which points to next or previous free block, so instead of traversing the entire heap, the allocator 
+      can only go thru one free block at a time in linked list
+    -we can also implement LIFO policy where the last free blocked is mapped as first element in the linked list
+
+9.9.14
+  Segregated free list:
+    -maintaining multiple free list where they are segregated based on their size, like we could do:
+      {1}, {2}, {3-4}, {5-8}, {9-16}.... segreaged by size power of 2
+      or
+      {1-1024}, {1025-2056}, {2057 - 2=2056} -> have smaller ones in one list and make a new one for bigger ones
+    Types:
+      #Simple Segregated List:
+        -free list of each size class contains the same size blocks, eg:
+          -if some class size is defined as {17-32} then free list's size for that class size is entirely 32
+          -when asked to allocate block of some size we look into appropriate free list (like if we are asked of size 20, we may look into freelise {17-32} where all free blocks are
+            size 32), put the stuff into that block and remove it from the linked list. Likewise when we free a block we add the "freed" block at the very front of the linked list
+            in LIFO manner.
+              that way we will basically have a linked list of free blocks of size 32, all appropraite when asked for 17-32 sized blocks
+          -there's also no need for splitting or coalescing here and allocation is constant time to everything is really fast
+          -they also require no headers or footers since there's not coalescing, just a succ (1 word size) that keeps track of the next free block in line. So min size of a block in
+            this case is just 1 word
+          -a siginifcant disadvante of this is that it can result in a lot of internal and external fragmentations since there's no split or coalescing
+        NOTE: each memory file list is initially empty, a new memory block is only created as chunks when it's requested a fixed size chunk from the OS usually multipel of a page
+          size and divides it into multiple blocks of the size that link requires
+        -One reference pattern that could ruin this is a process asking for a lot of blocks of onse size, freeing it, then asking of another size and freeing it and never using then
+          again. Now those blocks are stuck in free list
+
+      #Segregated Fits
+        -similar to last one, mainaining an array of free lists, but this time instead of storing fixed size blocks in eah list, it stores range of blocks
+        -searches the specific free list, using policies like first fit,best fit or next fit
+        -if a block of appropirate size is found it's taken, if something of significantly larger size is found then it's split
+        -if no block fits the range then it moves up the hierarchy to larger size classes
+        NOTE: it will keep on moving up and searching for new appropriate block size instead of just creating a new chunk in it's own range
+        -upon freeing a block the allocator tries and coalesce it to be larger and fit it to appropriate free list.
+        NOTE: most allocator systems like GNU's malloc uses this technique
+
+      #Buddy systems
+        -we only maintain free list of memory sizes that's a power of 2
+        -say our heap if of size 128KB and we want 16KB of memory, then we split 128 to two 64, one of the 64 is buddy and we go with another 64, splitting it into two 32s, one is
+          buddy while we choose another splitting that into another 2 16s, finally getting the one we require and keeping the other one as buddy. The buddies that are left unused
+          are NOT split and just kept in appropriate free list.``
+        -when it comes time to free that 16KB block, the same stuff happen but in opposite, the 16KB gets coalesced with another 16 to make 32, then two 32s get togehter to make 
+          the 64 and finally the two 64s together make the 128KB heap. BUT if the other 64 KB buddy here was in use, then the splitting could have stopped at 64 until both the 64
+          bits buddies are free
+        -extremly fast but a lot of internal fragmentatin can occur as only the size that's a power of 2s are accepted
+        -for a block of size 2^k, and it's buddy, the only difference in address is it's kth bit. It's 0 for one and for other it's 1.
+
+
+  
+

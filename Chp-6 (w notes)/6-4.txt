@@ -1,0 +1,81 @@
+6.4:
+Register - 0 clock
+L1 - 4 clocks
+L2 - 10 clocks
+L3 - 50 clcoks
+
+General structure of a cache:
+If each cache address can be addressed using m bits we have a total of M = 2^m possible address
+Each cache can have S = 2^s sets, addressable by s bits
+Each set can have E cache lines
+Each line containes data blocks of B = 2^b bytes (addressable with b bits), a valid bit to indicate weather the data stored in it is valid and a tag with t = m - (b + s) bits
+when cpu asks for a certain block from this cache, the tag will be a subset of that block address
+
+So a cache's organization -> (S,E,B,m)
+The total capacity of a cache is aggregate size of all block (not tag or valid bits included) and this is C = S * E * B
+
+6.4.2 Direct Access Map
+
+  When CPU is instructured by the load instruction to read from memory address A of main memory, it sends the address to cache and if this cache contains the copy of said memory from 
+  address A of main memory, it sends the payload back to the CPU
+
+  from number of tag bits formula, we can find: t = m-(b + s)
+                                              =>m = t + b + s
+  So memory address to the main memory is of size m = t + b + s
+  NOTE: for a 64 bit system m = 64 bit (tho it's actually 48 bit just just 2^48 is enough for about 100+Terabytes of RAM) and for 32 bit systems, m = 32. 
+
+  so a memory address can be divided into 3 parts, t bits of tag, b bits of byte offset and s bits of set index
+
+  When the cache gets that the CPU wants stuff address A, it gets the s bit of set index, goes there, then gets the t bits of tag and see if such line exist, and if it has a valid bit, if it does it truncates the requrested block from b bit block offset and returns the payload
+  BUT if it's a cache miss and there's no corresponding data in the cache, it goes to the specific memory address to find it from the main memory and put it on the corresponding set 
+  index. IF there's already something on that set index it's simply erased
+  NOTE: tag is unique only inside that cache set. So if two memory address have same cache set they WILL have different tags
+  Execise:
+    We have a 4 bit system, 4 cache set, each set has 1 cache line so S = 1, E = 1, B = 2 (1  block = 2 bytes)
+    Say address requested by CPU is 13 and it requested just 1 byte -> 1101 -> 1 on offset, 10 on cache set, 1 on tag 
+    So the CPU looks at the 4th cache set (it's 0 indexed so 11->3 is 4th cache set) and if the valid bit is off or tag doesn't match it goes to main mem replaces whatever's there with 
+    the new stuff and returns it to CPU. Note that when the cache got the stuff from memory it got it in block (i.e 2 bytes) so it got stuff in addresses both 12 and 13
+    Next time say the CPU wants the byte in address 12 -> 1100 -> 0 on offset, 10 on cache set, 1 on tag 
+    Here the set and tag matches, and offset is 0. in set 3, we stored a block previously first block being from address 12 and second being address 13. We used the second one last
+    time and this time we use the first one
+
+  NOTE: Structure of address: first bits (MSB) -> tag, middle bits -> set index, last bits(LSB -> least significant bit) -> byte offset
+
+  COnflict miss is also called thrashing cuz it's fight between 2 memory blocks to hold down a cache set
+
+  When a replacement occurs and new block replaces a valid memory block the memory that just go replaced is called victim block and some cache might have a victim cache to store the most recently evicted blocks
+
+  Oe easy way to avoid conflict miss is to simply never have array size of power of 2
+
+  We use middle bits instead of high bits for cache sets to maximize the unitization of spatial locality. Putting it in middle bits, for a cpu with b = 2
+      100100 100101 100110 100111 -> in set 01 tag->10
+      101000 101001 101010 101011 -> in set 10 tag->10
+      Here contegious memory are in different set for a direct mapped cache, preventing conflict miss that would have happened if they were in higher bits
+      100100 100101 100110 100111 -> in set 10 tag->01
+      101000 101001 101010 101011 -> in set 10 tag->10
+      Here on being high bits, contegious memory are in same set and if a program uses the same set of memory again and again (say in a loop) then there will be a lot of cache misses
+
+6.4.3 Set associative cache
+  -Instead of just one cache line per set this has more than one, usually 1 < E < C/B, where E is cache line, C is capacity (S*E*B) and B is number of blocks
+  -lines are stored based on the cache's replacement policy so tags are in random order. When cpu asks for a certain memory it finds the set and uses a parallel comparator to find 
+    the wanting tag and if it's valid or not. If both's ok it's a cache hit
+  -If it's a miss, cache brings the memory back from main memory and based on it's replacement policy puts it in appropriate line. Randome replacement is the most basic one but there
+  are other ones like least recently used or least used too
+  -caches closer to CPU usually apply more sophisticated policies cuz every miss is more expensive the closer u get to the cpu
+
+6.4.4 Fully Associative Cache
+  -When E = C/B, in this case S = 1, so we only have 1 cache set. 
+  -Really expensive because every search should be done in parallel so onlu used in TBL
+  -lines are choses on replacement policy not fixed like in direct mapped caches so much more flexible with conflict misses
+
+6.4.5 Issue with cache write
+  #When write hits:
+    -When writing into memory if the address where the cpu wants to write is present in the cache, it's a write hit. 
+    -Once it's written in cache, there's two approach to flow it down to main memory, write through which means the cache immediatly tries writing the block to higher level cache.
+    However
+      this can cause bus traffic
+    -Another approach is write back where cache holds on for as long as possible, till right before it's about to be evicted before writing in lower block. In this case it must
+    maintain
+      a dirty bit so it know when it's about to evict this block that it must be written in lower cache
+    -Second is faster and better tho we have to maintain a dirty bit
+

@@ -1,0 +1,107 @@
+7.13
+  Library Interpositioning:
+    Basically, given some target function you create a wrapper with same prototype and intercept the call to the target function using some mechanism
+    ##Compile-time Interpositioning:
+      malloc.h
+        #define malloc(size) mymalloc(size)
+        #define free(size) myfree(size)
+
+        void* mymalloc(int size);
+        void myfree(void* ptr);
+
+      malloc.c
+        #ifdef COMPILEINTER
+        #include<stdio.h>
+        #include<malloc.h>
+
+        void* mymalloc(int size){
+          void *ptr = malloc(size);
+          printf("Size: %d has been allocated", size);
+          return ptr;
+        }
+
+        void myfree(void* ptr){
+          free(ptr);
+          printf("Given pointer freed!");
+          return;
+        }
+
+      int.c:
+        #include<stdio.h>
+        #include<malloc.h>
+
+        int main(){
+          int* ptr = malloc(32);
+          free(ptr);
+        }
+        $gcc -DCOMPIlEINTER -c malloc.c
+        $gcc -I. -o int int.c malloc.o
+        NOTE: here -I. will tell the linker to look for linked library (malloc.h) in current directory instead of outside
+
+    ###Link-time Interpositioning
+      -using --wrap f for each function f, we ask linker to resolve references to symbol f as __wrap_f and symbol __real_f as symbol f
+      malloc.c:
+        #ifdef LINKTIME
+        #include<stdio.h>
+        
+        void* __real_malloc(size_t size);
+        void __real_free(void* ptr);
+
+        void* __wrap_malloc(size_t){
+          void *ptr = malloc(size);
+          printf("Size: %d has been allocated", size);
+          return ptr;
+        }
+
+        void __wrap_free(void* ptr){
+          free(ptr);
+          printf("Given pointer freed!");
+          return;
+        }
+        #endif
+
+      $gcc -DLINKTIME -f malloc.c
+      $gcc -c int.c
+      $gcc -W1,--wrap,malloc -W1,--wrap,free -o int int.o malloc.o
+
+    ###Runtime Interpositioning 
+      We use the dynamic linker's feature called LD_PRELOAD for this. When we run an executable with LD_PRELOAD parameter, the linker looks into that library we just mentioned before
+      any other for function calls.
+      NOTE: providing RTLD_NEXT instead of an handler from dlopen below is basically asking dynamic linker to look into the next occurance of "malloc" amongst the available files
+            There's RTLD_DEFAULT too that does similar but it's just asking the dynamic linker to use the function it found first
+      mymalloc.c
+        #ifdef RUNTIME
+        #define _GNU_SOURCE
+        #include<stdio.h>
+        #include<stdlib.h>
+        #include<dlfcn.h>
+
+        void* malloc(size_t size){
+          void* (*org_malloc) (size_t);
+          char* error;
+          org_malloc = dlsym(RLTD_NEXT, "malloc");
+          if((error = dlerror()) != NULL){
+           exit(1); 
+          }
+          void* mem = org_malloc(size);
+          printf("Allocated size: %d",size);
+          return mem;
+        }
+
+        void free(void* ptr){
+         void (*org_free) (void*);
+          char* error;
+         org_free = dlsym(RTLD_NEXT, "free");
+         if((error != dlerror()) != NULL){
+            exit(1);
+          }
+          org_free(ptr);
+          printf("Freed %p", ptr);
+          return;
+        }
+      
+      $gcc -o int int.c
+      $gcc -DRUNTIME -shared -fpic -o mymalloc.so mymalloc.c
+      $LD_PRELOAD="./mymalloc.so" ./inter
+
+  NOTE: Linux builtutils package is useful for object file manipulation

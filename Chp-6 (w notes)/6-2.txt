@@ -1,0 +1,88 @@
+6.2:
+temporal locality: same stuff is used again and again
+spatial locality: nearby stuff is used (best example is stuff being used in sequential order)
+Eg:
+    int sumvec(int v[N])
+    {
+      int i, sum = 0;
+
+      for (i = 0; i < N; i++)
+        sum += v[i];
+        return sum;
+    }
+  Here: the variable sum shows temporal locality as it's being used repeteadly but not spatial locality as we are no using any nearby elements for it
+        the v[N] array is being used sequentially, so it has good spatial locality, tho no temporal locality
+        Overall this function enjoys good locality
+        
+        The way the vector is accessed sequentially is alos called stride-1 sequence pattern/ sequential access pattern. 
+        if access is A[0], A[1], A[2]... it's stride-1
+        if it's A[0], A[2], A[4]... it's stride-2
+        so sequential access in a contigious memory with n skips is stride-(n+1) sequence pattern 
+NOTE: Multidim array is stored as contigious sets of bytes in the memory so this:
+        int sumarrayrows(int a[M][N])
+        2 {
+        3 int i, j, sum = 0;
+        4
+        5 for (i = 0; i < M; i++)
+        6 for (j = 0; j < N; j++)
+        7 sum += a[i][j];
+        8 return sum;
+        9 }
+        Also enjoys good spatial locality but this:
+        int sumarraycols(int a[M][N])
+        2 {
+        3 int i, j, sum = 0;
+        4
+        5 for (j = 0; j < N; j++)
+        6 for (i = 0; i < M; i++)
+        7 sum += a[i][j];
+        8 return sum;
+        9 }
+
+        Does not!! Because the cpu is forced to go back and forth between the memory
+
+6.2.2:
+NOTE: the instruction that the cpu executes are also stored in memory. 
+      Here:
+
+        int sumvec(int v[N])
+        {
+          int i, sum = 0;
+
+          for (i = 0; i < N; i++)
+            sum += v[i];
+            return sum;
+        }
+        The instruction inside the for loop are sequential so good spatial locality and they are also executed many times in sequence so good temporal locality too
+
+NOTE: for program with stride-k reference pattern, the smaller the stride the better the spatial locality
+NOTE: Loops have good temporal and spatial locality wrt instruction fetches. Smaller the loop size and greater the loop iteration better the locality
+
+Amongst these 2 functions:
+    void clear1(point *p, int n)
+    {
+      int i, j;
+
+      for (i = 0; i < n; i++) {
+        for (j = 0; j < 3; j++)
+          p[i].vel[j] = 0;
+        for (j = 0; j < 3; j++)
+          p[i].acc[j] = 0;
+      }
+    }
+
+
+    void clear2(point *p, int n)
+    {
+      int i, j;
+ 
+      for (i = 0; i < n; i++) {
+        for (j = 0; j < 3; j++)
+          p[i].vel[j] = 0;
+          p[i].acc[j] = 0;
+      }
+    }
+
+    The former is better than latter despite going thru 2 loops on latter. Because clear1 gives us spatial locality i.e we go thru stuff in a sequence so the overhead of calliing 2 
+    for loops in this case is negligible.
+    Here both the array elements and the struct elements are in sequence

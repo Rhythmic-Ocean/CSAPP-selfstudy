@@ -1,0 +1,91 @@
+Symbol resolution:
+  -resolving symbols by allocating each reference with exactly one symbol definition
+    eg: if a global is definned in this module and refereneced in the same module, compiler does not resolve the reference, linker does
+        -same if this module references some other global in other modules
+
+7.6.1 
+  Resolution for duplicate symbol names:
+    -if two non static globals have same name they are resolved as follows:
+      NOTE: this is for GCC before 2020, modern C no longer allows this!!
+      -if a global in some module is unitialized they are given weak symbol and are associated as being in COMMON section in it's realocatable obj file, even tho COMMON is not a real 
+        section
+      -if a global is initialized, they are given strong symbol and just stored in .data section
+      -upon linking if multiple files have strong symbol, it's error
+      -upon linking if we have 1 strong and multiple weak, strong is used for global definition
+      -upon linking if we have all weaks, linker can chose any at random
+     NOTE: As of 2020, extern is the only way to reference external global vars, the above method of 1 strong multiple weaks won't work and result in linker error! WE NO LONGER HAVE 
+           THE COMMON SYMBOL in our reallocable obj file. Multiple weaks will also NOT work!
+           If u wanna use the above feature for some reason, try compiling with -fcommon flag, if u wanna disable it in old compiler driver use -fno-common flag,
+      -Eg error caused by above resolution techinique
+          /* foo5.c */
+          #include <stdio.h>
+          void f(void);
+
+          int y = 15212;
+          int x = 15213;
+
+          int main()
+          {
+            f();
+            printf("x = 0x%x y = 0x%x \n",
+            x, y);
+            return 0;
+          }
+
+          /* bar5.c */
+          double x;
+
+          void f()
+          {
+            x = -0.0;
+          }
+          Here, x and y are stored consecutively along the .data section, both are int together taking 8 bytes, but when we do x = -0.0 in bar5.c, the entirity of 8 bytes starting
+            from x is set to floating point rep or -0.0, so not both x and y are affected! 
+
+7.6.2
+  Static libraries:
+    -concatination of various reallocable object files with the help of linker into another file format known as the archive (.a). 
+    -libc.a is a static library that contains all starndard C functions, libm.a contains all standard C math functions
+    -libc.a is included by default when we compile with gcc
+    -When we use static library, at linker time linker only copies the object modules that are referenced by the program eg:
+      if our program references printf() then during compile time the linker will only use printf.o reallocable obj file from the static library along with the user provided 
+        reallocable file to create the executable. (NOTE printf.o is arbitary it could be something like stdio.a and there might be other functions defined inside too, and even
+        tho they might not be used it will still come included in the executable if they are in the same reallocable obj file as printf)
+    -if u have 2 files, mul.c and sum.c that u wanna create into static libraries, do:
+        -gcc -c sum.c mul.c -> makes sum.o and mul.o, stopes before linking process
+        -ar rcs libarith.a sum.o mul.o -> ar means archive, rcs means replace(r), create(c) and index(s). replace meaning if there's already a libarith.a and it already has a sum.o,
+          replace that sum.o with new one. create means, if there's no libarith.a, make one and index means, index both sum.o and mul.o so when linker comes around the static library
+          looking for specific obj module it immediatly finds it thru index
+        then to use the static library with a program main.c we do
+          -gcc -c main.c
+          -gcc -o main main.o ./libarith.a OR -gcc -o main main.o -L. -larith
+                                                -l is automatically translated to lib, so it becomes libarith, and it will look for both .a and .so, and put whatever it finds
+                                                -L. is just pointing that it's in the current library
+
+7.6.3
+  Reference solving for static libraries:
+    -When resolving references, the linker maintains 3 sets:
+      -let E = reallocable obj file for making executable
+      -let U = symbols with unresolved references
+      -let D = symbols that have been defined previously
+    -so when we do:
+      -gcc -o main main.o util.o ./libarith.a
+    -main.o is put in E and all unresolved references from main.o are put in U and any global references/ functions from main.o are in D
+    -same happens for util.o, the entire file is included in E, U takes unresolved stuff and D takes global references
+    -when it comes to the archive static library tho, the linker only includes specific modules from there to put into E such that those module must contain the reference to at least 
+      one of the unresolved references from U. So the linker parses thru the .a file, finds every module that contain solution for U, and puts it in E along with everything that's
+      been defined in those modules in D.
+    -if by the end of it there's something left in U, linker thorws out error
+    NOTE: this is why this is why static library must be placed after program files, in the order of dependencies:
+      gcc -o main ./libarith.a main.c sum.c
+        would produce linker error, cuz linker parses left to right and after completing libarith.a, it will have nothing in D and when it finishes the entire line it will have a lot
+          in U that it couldn're resolve
+      BUT, for individual non main files, the order does not generally matter:
+      gcc -o main sum.o main.o
+        -would WORK! Cuz the linker is gonna parse and include all of .o files unlike picking and choosing in .a files
+    NOTE: in order to resolve above issue in case of circular dependencies, it is okay for a .a file to appear multiple time during compiler execution:
+            eg:
+              linux> gcc foo.c libx.a liby.a libx.a
+
+    
+

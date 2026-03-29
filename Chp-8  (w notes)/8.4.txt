@@ -1,0 +1,177 @@
+8.4.1:
+  -getting pid:getpid() -> returns pid of calling process
+               getppid() -> returns the calling process's parent's pid
+          return type pid_t which is defined as an int in linux system
+          
+          Geting pid of this process:
+          #include <stdio.h>
+          #include <sys/types.h>
+          #include <unistd.h>
+
+          int main() {
+            pid_t num = getppid();
+            printf("%d", num);
+            return 0;
+          }
+
+8.4.2
+  -a process can be in one of these 3 states:
+    Running: either executing on the CPU or waiting to be executed and will be eventually scheduled by the kernel to be executed
+    Stopped: the execution is suspended and not be scheduled by the cpu until it gets a SIGCONT signal. A process stops as a result of SIGSTOP, SIGSTP, SIGTTING, SIGTTOU
+    Terminated: the process is stopped permanently either cuz it received a termination signal, returned form main routine or called an exit function
+        Exit function prototype:
+            #include <stdlib.h> -> defines exit(int)
+            void exit(int status);
+
+  -a parent process can create a child process by using fork(), here's the fork()'s prototype:
+        #include <sys/types.h> -> defines pid_t
+        #include <unistd.h> -> defines fork()
+        pid_t fork(void);
+  -the newly created child process is identical to the parent process with one of the biggest diff being the difference in pid.
+  -fork() is called once but it returns twice. Once when called from parent process (returns the child's id) and once when called from child (returns 0)
+  -parent and child are executed concurrently
+  -their address space is duplicate but seperate
+  -they share the same file system
+  -the parent and child run concurrently when we run the program and they can run in any order in however many stops and goes as the OS pleases.
+
+8.4.3
+  Reaping Child Process:
+    -when a child terminates for any reason the kernel does not remove it form the system immediately. Instead it's kept in the terminated state for a while until the parent process
+      reaps it.
+    -if it's the orphanded child then the ancestor process (init/ systemd) adopts it and reaps it.
+    -a process can wait for it's childern to terminate by using waitpid(pid_t pid, int *startup, int options);
+    -waitpid prototype:
+        #include <sys/types.h>
+        #include <sys/wait.h>
+        pid_t waitpid(pid_t pid, int *statusp, int options);
+    -ABOUT waitpid's ARGUMENTS:
+          pid: process id of the child
+          statusp: stores the exit and other status of the child. We can look at thru some functions mentioned below
+          options: controls how waitpid() behaves.
+
+      ABOUT PID:
+        when pid > 0, that means 1 specific child
+        when pid = -1, that  means ANY child of this parent works
+        when pid < -1, that means some specific process group (?)
+        when pid = 0, that means the child in same process grp as the parent
+
+        
+      ABOUT OPTIONS
+        whem options = 0, the calling parent process is suspended until the child process with pid terminates. If no child with given pid exists, waitpid returns -1, if it does, then
+            waitpid returns the same pid that it got, return value of -1 could also mean some error occured
+        when options = WNOHANG, the waitpid() call will NOT suspend the calling parent process and return immediately. If the child's alreadly terminated then the child is reaped and
+            it's pid returned. If the child is NOT terminated and currently running/stopped, it returns 0.
+        when options = WUNTRACED, the waitpaid() call WILL suspend the calling parent process until the child either terminates or is suspended. The pid is then returned.
+        when options = WCONTINUED, the waitpid() suspends the caller until the child terminates or stopped child continues the run
+        when options = WNOHANG | WUNTRACED -> returns immediatly with 0 if child is running and returns with pid when child is terminated/ stopped
+
+      ABOUT STATUSP:
+        -u can pass the status int to various function to know about the child's status after u do waitpid
+        -WIFEXITED(statusp): true if the child exited normally via a call to exit() or return
+        -WEXITSTATUS(statusp): gives status code of a normally termianted child. Defined if the first fnc returns true.
+        -WIFSIGNALED(statusp): true if a child process was terminated due to some unhandled signal
+        -WTERMSIG(statusp): returns the number of the signal that caused the child to terminate. Only defined if WIFSIGNALED terminates.
+        -WIFSTOPPED(statusp): returns true if the child's stopped
+        -WSTOPSIG(statusp): returns the number of signal that caused the child to stop
+        -WIFCONTINUED(statusp): returns true if the child process was restarted after receiving a SIGCONT
+  
+  -if calling process has no childern/ or not the specific child they are looking for then waitpid returns -1 and errono is set to ECHILD. If some signal inturrups waitpid, errono
+    is set or EINTER and waidpid returns -1
+  NOTE: errono is like a global function for error stuff, eg:
+      #include <stdio.h>
+      #include <sys/wait.h>
+      #include <errno.h>   // Required to access errno
+      #include <string.h>  // Required for strerror()
+
+      int main() {
+          int status;
+          // We haven't forked anything, so we have NO children.
+          pid_t result = waitpid(9999, &status, 0); 
+
+          if (result == -1) {
+              // Option A: Print the raw number
+              printf("Error code: %d\n", errno); 
+
+              // Option B: Print a custom message with the error (Most Common)
+              // This will print: "Waitpid failed: No child processes"
+              perror("Waitpid failed");
+
+              // Option C: Get the string version manually
+              printf("Specific error: %s\n", strerror(errno));
+          }
+          return 0;
+      }
+  -wait function:
+      include <sys/types.h>
+      #include <sys/wait.h>
+      pid_t wait(int *statusp);
+    -it's basically waitpid(-1, &startusp, 0);
+
+  -Deterministic way to reap childrens:
+
+    #include <errno.h> // Required to access errno
+    #include <stdio.h>
+    #include <stdlib.h>
+    #include <string.h> // Required for strerror()
+    #include <sys/wait.h>
+    #include <unistd.h>
+
+    #define N 2
+
+    int main() {
+      int status, i;
+      pid_t pid[N], rpid;
+
+      for (i = 0; i < N; i++) {
+        if ((pid[i] = fork()) == 0) {
+          exit(100 + i);
+        }
+      }
+      i = 0;
+      while ((rpid = waitpid(pid[i++], &status, 0)) > 0) {
+        if (WIFEXITED(status)) {
+          printf("Child %d exited with status %d \n", pid[i], WEXITSTATUS(status));
+        }
+      }
+
+      if (errno != ECHILD) {
+        printf("waitpid error\n");
+      }
+    }
+
+8.4.4
+  -sleeping and pausing functions:
+    sleep: sleeps for given numer of secs, returns 0 if sleep was successful, returns amt of time left for sleep if it was inturrupted by some signal
+      #include <unistd.h>
+      unsigned int sleep(unsigned int secs);
+    pause: like sleep but returns only after it's been inturrupted by the signal. Returns -1 when inturrupted by a signal and errono is set to EINTER
+      #include <unistd.h>
+      int pause(void);
+
+
+8.4.5
+  -loading and running programs:
+    int excev(const *filename, const char *argv[], const char *envp[]);
+      filename -> name of the program
+      argv -> arguments for the program
+      envp -> env variables for the program
+    -ideally never returns, returns -1 if some error occured
+  -(see the progam stack in page 777) but basically:
+    -top of the stack : null terminated env variable strings
+    -second: null terminated command line args
+    -third: bunch of pointers in an array pointing to null terminated env var at top (format of env is "name=value") -> environ global var and envp is first element of the array 
+            envp[] being the actual array
+    -fourth: bunch of pointers in an array pointing to argv values in second, argv is first element argv[] is the array and argc is numer of elements there
+    -to get value of a certain env variable: gives the value or NULL if no such value
+        #include <stdlib.h>
+        char *getenv(const char *name);
+    -to set some env variable, returns 0 on success, -1 on failure. If such value already exists, if you do non zero value on overwrite then it will be overwritten. 0 success, -1 
+      error
+        #include <stdlib.h>
+        int setenv(const char *name, const char *newvalue, int overwrite);
+    -to unset some env value, just unsets a value if it exists, returns nothing
+        #include <stdlib.h>
+        void unsetenv(const char *name);
+
+
+

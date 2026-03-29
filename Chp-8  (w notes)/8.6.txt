@@ -1,0 +1,62 @@
+##Non local jumps (setjmp, longjmp and it's signal equivalent)
+
+NOTE: NEVER assign setjmp/ sigsetjmp to some variable. It returns 2 value like fork(), once when it's first declared (returns 0) and once when longjmp jumps to it (returns whatever
+      longjmp puts as it's second argument). So there's only a few cases where we gotta do that
+    prototype:
+      #include <setjmp.h>
+      int setjmp(jmp_buf env);
+      int singsetjmp(sigjmp_buf env, int savesigs);
+
+      #include <setjmp.h>
+      int longjmp(jmp_buf env, int retvalue);
+      int siglongjmp(sigjup_buf env, int retvalue);
+    
+    jmp_buf type is not a simple int/ pointer. It's a more complex data structre (an array?) that stores the processor's state like PC, register states at the exact time setjmp()'s
+      called. We pass it to longjmp and it will go to the place setjmp was called cuz there's where the PC points
+    longjmp is called once and never returns
+
+  example program of longjmp and setjmp:
+    #include <setjmp.h>    
+    jmp_buf buf;
+    void foo(void), bar(void);
+
+    int main() {
+      switch (setjmp(buf)) {
+      case 0:
+        foo();
+        break;
+      case 1:
+        printf("error 1\n");
+        break;
+      default:
+        printf("wtf");
+      }
+    }
+
+    void foo() { longjmp(buf, 1); }
+
+  example program for sigsetjmp and siglongjmp:
+    
+      sigjmp_buf buf;
+
+      void sigint_handler(int signum) { longjmp(buf, 1); }
+
+      int main() {
+        sigset_t new;
+        if (!sigsetjmp(buf, 1)) { -> here 1 means we WANT to keep the current block list as it is
+          signal(SIGINT, sigint_handler); -> we set the handler after the setjmp cuz we wanna avoid race condition where the handler is called and in turn longjmp is called before  
+                                              we even set up the setjmp
+          write(1, "starting\n", 10);
+        } else {
+          write(1, "restarting\n", 12);
+        }
+        sigprocmask(SIG_BLOCK, NULL, &new);
+        while (1) {
+          write(1, "processing\n", 11);
+          sigsuspend(&new);
+        }
+        _exit(0);
+      }
+
+    NOTE: A very big problem with sigsetjmp. Like in above program everything below the else is essentially reachable thu handler. SO EVERYTHING MUST BE ASYNC SIGNAL SAFE. Which is 
+            really hard to do so we usually dont use this fnc

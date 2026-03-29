@@ -1,0 +1,46 @@
+9.3.0
+  -just like physical memory trading memory in block, virtual memory does that in pages, for physical memory (main mem), it's called physical frame
+  -each virtual page is P=2^p in size, same size P for physical frame
+  -at any point VM's in 3 disjoint set:
+    -unallocated: VM sys has not made it yet, no data associated so not occupy any space in dist
+    -cached: page is cached in physical mem
+    -uncached: page is NOT cached in physical mem
+
+9.3.1
+  DRAM cache (main mem) always uses write back(one with dirty bit) instead of write through
+  cost of DRAM cache miss is reallyyyyy expensive
+  let's call L1, L2 and L3 SRAM cache
+
+9.3.2
+  -in RAM the OS maintains a page table 
+  -each row as 2 values, a valid bit and a n bit memory address to the main mem/ disk
+  -if valid bit is off (0) that means that page is not cached in DRAM cache, and the address in that row (or PTE- Page table entry) stores the disk's address
+  -if valid bit is on (1) that means that row's PTE stores the corresponding DRAM address where the virtual page is stored!
+  -if vaddr size is n bits, each page size if P KB, then total numer of pages needed = (n/(P*2^10)) (note 1 KB - 2^10 Bytes)
+
+9.3.3
+  Page Hits:
+    -when the stuff we want is in the virtual page currently in dram cache
+
+9.3.4
+  Page Fault:
+    -when VP we need is NOT in the dram cache, page fault exception occurs triggering page fault exception handling in the kernel
+    -during the exception the kernel selects a victim page, and since dram cache is walk through it looks into it's dirty bit and sees if it has one, if it does then it first copies 
+      it back to the disk and discards it, if it's dirty bit is off then it's just discarded
+    -after than it looks into the page table for the address of the needed VP and copies it to the dram cache (Physical Page/ Frame) from disk
+    -after the fault is handled the PC is handed back to the offending instruction which triggured the fault, but since the required page is in page this time the instruction will run
+    -process of transferring virtual page to and from d-ram and disk is called swap in and swap out respectively/ paged in or paged out or collectively swapping or paging
+    -strategy of waiting until the last minute to to swap in the required page when a miss occurs is called demand paging
+    -other strategy are also used like predecting what the next page might be, but most modern sys just uses demand paging
+  
+9.3.5
+  Allocating a new page:
+    -when the OS allocates a new page in a page table, due to some call thru malloc, then it just has an entry of the corresponding virtual page, no memory is assigned yet so it's 
+      just an empty promise. When we finally demand the page, page fault occurs in case of malloc, upon realising it's just an empty page it will just find an empty physical frame
+      in memory and do the, or throw out and existing VP if no space exists
+
+9.3.6
+  -VM is another reason why locality is so important, if the data we need are close together or we need it again and again, it could be in the same page  and we could reduce the num
+    of page fault we need
+  -there's also thrasing where we need two piece of memory in different VPs but the page removal algorithm removes the same 2 pages again and again only to replace it one turn after.
+    This can cause a program to crawl

@@ -1,0 +1,34 @@
+Executable Object File:
+  Similar to Reallocable one.
+    -ELF header - contains general program and machine info along with address of the first instruction to execute when the program runs 
+    -Segment Header Table (Program Header Table):
+      Contains multiple program headers like:
+        Type           Offset             VirtAddr           PhysAddr
+                      FileSiz            MemSiz              Flags  Align
+        LOAD           0x0000000000000000 0x0000000000400000 0x0000000000400000
+                      0x000000000000048d 0x000000000000048d  R E    0x1000
+          Offset: place where to start loading from file
+          VirtAddr: place where to start placing on virt add
+          PhysAddr: same as virt add, only here for legacy reason
+          FileSiz: size of this segement
+          MemSiz: size to be allocated in memory for this segment, could be greater than filesize if there's some unitialized vars, if not same
+          Flags: Here R E means read + executable
+          Align: For optimization reason that allows segements to be mapped efficiently in memory. The relation between offset (off), alignment(align) and virtadd should be:
+            vaddr mod align = offset mod align
+      READ ONLY SECTION
+    -.init section with _init function to be called by program's initialization code
+    -.text, .rodata and .data files are similar to reallocable obj file except that the symbols have been reallocated
+    -.rodata 
+      READ WRITE SECTION
+    -.data
+    -.bss
+      NOT LOADED INTO MEMORY! The stuff below here are not for OS, but for us to use with debugging tools
+    -.symtab
+    -.debug
+    -.line
+    -.strtab
+    -Section header table
+  
+  
+  
+  

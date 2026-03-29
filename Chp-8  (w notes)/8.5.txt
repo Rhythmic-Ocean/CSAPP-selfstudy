@@ -1,0 +1,381 @@
+8.5.1:
+  -The kernel sends some signal to the destination process by changing some state in the process's context. It's sent in response to some system event like divide by zero or some
+      process requesting a kill function for the destination process
+  -When the destination process receives the signal the kernel forces it to react in some way, either ignore the signal, terminate or handle it using some signal handler
+  -A signal that's been sent but not yet received is called a pending signal and there can be at most one pending signal of A PARTICULAR TYPE FOR A PROCESS. If a process already has a 
+    signal of type k queued any subsequent signals of the same type for that process will simply be discarded
+  -Certain signals can be blocked, but it will still be sent, and be pending and the process will not receive it until the signal is unblocked
+  -A pending signal can be received at most once
+  -For each process the kernel maintains a set of pending bit vectors. It sets bit k whenever it receives signal of type k for that process and resets it whenever it's delivered.
+  -Similar bit vector is setup for blocked signals which are set and unset based on weather a process has blocked/ unblocked certain signals
+
+8.5.2:
+  process group (pg):
+    -every process belongs to exactly one process group identified by a positive integer process group ID. 
+    -to get the pgid of the current process:
+      #include <unistd.h>
+      pid_t getpgrp(void);
+    -by default a child is in same pg as it's parent
+    -a process can change it's own pgid or pgid of some other process by:
+      #include <unistd.h>
+      int setpgid(pid_t pid, pid_t pgid);
+      
+      - if pid is set to zero, current process's pgid is set to given pgid
+      - if pgid is zero, then pid of the given process is used to put that pid process to pid pg 
+        -if both are zero, i.e:
+          setpgid(0, 0);
+        this create a new pgid with the same id as current process's pid and put the current process to that pgid
+        eg: if current process's pid is 123, then the above command will make a new pg with id 123 and place pid 123 process to pg of pgid 123
+    -sending signal with /bin/kill
+      eg:
+        linux> /bin/kill -9 123
+          sends signal -9 (SIGKILL) to pid 123 process
+    -sending signal from keyboard
+      when we do:
+        linux> ls | sort
+      both process ls and sort are in same process group.
+      Sending signal Ctrl+C sent SIGINT to an entire forground process group spawned by the TTY
+      seintind Ctrl+Z does the SIGTSTP signal for every process on that foregrouns process group
+      & would make the job a background job
+      each terminal can only have one foreground process group but multiple background process groups
+
+    -sending signal with kill function:
+      #include <sys/type.h>
+      #include <signal.h>
+
+      int kill(pid_t pid, int sig); -> sends given signal to given pid process when pid > 0
+      -if pid = 0, the signal is sent to every process in current process group
+      -if pid < 0 the signal is sent to every process in the given process group, like -123 means 123 process grop wil get the sig signal
+          eg of a parent sending sigkil to it's child:
+        
+        #include <signal.h>
+        #include <stdlib.h>
+        #include <sys/types.h>
+        #include <unistd.h>
+
+        int main() {
+          pid_t pid;
+          if ((pid = fork()) == 0) {
+            pause();
+            exit(0);
+          }
+          kill(pid, 9);
+          return 0;
+        }
+    -sending signals with alarm function:
+      #include <unistd.h>
+      unsigned int alarm(unsigned int secs);
+
+      returns 0 if there was no any previous alarms set and sets a new alarm
+      if there was alreadly some alarm set then this will unset that alarm and return the time in secs that unset alarm had before it rang if it hadn't been unset
+      kernel sends signal SIGALARM if not unset before secs elasped
+
+8.5.3:
+  Receiving signals:
+    -A destination process only receives a signal when kernel switches it from kernel mode to user mode after a syscall or context switchs.
+    -At the mode change time kernel checks for unblocked pending signals (pending and ~blocked) and if if it's a non empty set then kernel forces the signal to the process(usually 
+      the smallest one).
+    -After receiving a signal a process can do one of 3 things:
+      ignore it
+      handle it
+      terminate
+      termiante and dump core
+      stops/ supspends untile a SIGCOTINUED is received
+
+    -to handler a signal we use signal() functions:
+        #include <signal.h>
+        typedef void (*sig_handler) (int);
+        sig_handler signal(int signum, sig_handler handler);
+
+      -we pass it a sighandelr and if it's the given signal signum is handled good it passes the handler back to us
+      ABOUT sig_handerl ARGUMENT:
+        -we can pass it 2 special values:
+          SIG_DFL -> the process handles it as it's default for that signal
+          SIG_IGN -> the process ignores the signal (if possible)
+          or we can give it a handler which is a  user defined function
+            eg: 
+              void siginit_handler(int signum) {
+                printf("\nCaught SIGINT\n");
+                exit(0);
+              }
+
+              int main() {
+                if (signal(SIGINT, siginit_handler) == SIG_ERR) {
+                  printf("Signal Error\n");
+                }
+                pause();
+                return 0;
+              }
+                note that here signal() just registers siginit_handler with the kernel for it to run this function whenever the program receives SIGINT signal
+
+      -if the process receives another signal while it's handing current signal then the new signal gets precedence over the current one. So even handlers canbe inturrentped by 
+        signals
+  NOTE: SIGKILL and SIGSTOP cannot be handled or ignored!
+
+8.5.4
+  Blocking and unblocking signals:
+    -there are 2 blocking mechanisms:
+      -implcit blocking: if a certain signal type is being handled, and the same type signal being sent will put it on pending list. Any more and it will be discarded
+      -explicit blocking: described below
+    -there are functions facilitation in explicit signal blocking:
+      sigset_t -> essentially a bit mask for all different signal types. Usually unsigned int under the hood, but very OS/ system dependent
+      #include <signal.h>
+      int sigemptyset(sigset_t *set); -> "empties" out the given sigset. Every possible signal is set to unset/ unblocked. 
+                            NOTE: sigset_t *set is just a variable at this point which holds a blueprint for blocked/ unblocked signals. Needs to be submitted to kernel with 
+                                  sigprocmask() function for it to actually function
+      int sigfillset(sigset_t *set); -> "fills" out the given sigset. Every possible signal bit is set to set/ blocked
+      int sigaddset(sigset_t *set, int signum); -> "add" a certain signum (like SIGINT) to the block list
+      int sigdelset(sigset_t *set, int signum); -> "delete" a certain signum (like SIGINT) from the block list / unblock it
+      int sigprocmask(int how, sigset_t *set, sigset_t *old_set); -> submit out given sigset to the kernel, more about it's args below
+          ARGS EXPLAINED:
+            how -> telling the kernel what do we want it to do with the given sigset, possibilities are:
+                    -SIG_BLOCK: add the given sigset to already existing block list
+                    -SIG_UNBLOCK : remove the given sigset from already existing block list
+                    -SIG_SETMASK : overwrite with the given sigset the already exisiting block list
+
+            set -> the sigset we want the kernel to work with for the given process
+
+            old_set -> unless we do it NULL, the kernel will put here the previously functioning blocked list
+
+      int sigismember(const sigset_t *set, int signum); -> querying if the given sigset variable has the given signum listed as blocked
+
+        eg:
+        sigset_t set, old_set;
+        sigemptyset(set);
+        sigsddset(set, SIGINT);
+        sigprocmask(SIG_BLOCK, set, NULL);
+        //now SIGINT will NOT work here!!
+
+8.5.5
+  Signal Handling
+    -signal run concurrently to the running program so important to write safe signal handlers
+    -guidelines for safe signal handling:
+      -the handler should be simple
+      -use async-signal-safe functions
+        NOTE: prinf, sprintf are NOT async-signal-safe. They access the global lock so if our signal happen to go at the same moment printf is doine it's work and inturrupt it,  
+              signal won't be able to use printf cuz the one being using outside th handler is holding the global lock.
+      -even async-signal-safe functions can have their errono when they try running which can corrupt the errono of signal handler. So save the errono before calling any other  
+          fucntions. NO NEED TO DO THIS IF YOU ARE CALLING _exit() after
+      -protect access to global data structure that both your handler and your program might share. Just block all signals when accessing such data structure. Cuz a signal might
+          inturrupt in middle of some write to the data structure by the main. If the handler then reads that data structure, then it will read it corrupted data and cause problems
+      -make shared global variables volatile i.e shared by handler and main. Say some global var g is accessed periodically by main, but updated only by the handler. AN optimizing
+          compiler might think the global is only being accessed and just cache it, never writing back to it. volatile foreces the compiler to read it from source every time it's
+          accessed
+      -instead of outright blocking all signals while accessing shared data, if it's a simple integral type or a simple flag, we can use sig_atomic_t type. It's gurentted by the 
+        C standard to be uninturruptable
+        if int use:
+            volatile sig_atomic_t flag;
+        if smthing else (like float, char* or sm other string)
+          volatile char* shared;
+          sigset_t set, old;
+          sigfillset(set);
+          sigprocmask(SIG_SETMASK, &set, &old);
+          shared = "Hello?"; -> data access/ changed
+          sigprocmask(SIG_SETMASK, &old, NULL);
+
+
+    -signals are NEVER queued. At most one signal goes to the pending block and any other oncoming signals are discarded. So while handing a signal if some other signl comes around 
+      then it will be pending/ discard if there's alreadly one in pending.
+      Example of a parent process trying to handler reaping of multiple proces without waiting and failing:
+        void handler(int signum) {
+          int olderon = errno;
+          if (waitpid(-1, NULL, 0) < 0) { -> when first signal is being handled, second is sent to pending and 3rd one is discarded
+            write(0, "waitpid error", 13);
+          }
+          write(0, "Handler reaped child", 20);
+          sleep(1);
+          errno = olderon;
+        }
+
+        int main() {
+          int status;
+
+          if (signal(SIGCHLD, handler) == SIG_ERR) {
+            printf("Error handing sig child!");
+          }
+          int i;
+          pid_t pid;
+          for (i = 0; i < 3; i++) {
+            if ((pid = fork()) == 0) {
+              printf("Child created %d\n", getpid());
+              exit(0);
+            }
+          }
+          int n;
+          char buf[123];
+          if ((n = read(0, buf, sizeof(buf))) < 0) {
+            printf("read error");
+          }
+          printf("sm process");
+          while (1)
+            ;
+          return 0;
+        }
+    A more proper handler:
+        void handler(int signum) {
+          int olderno = errno;
+
+          while (waitpid(-1, NULL, 0) > 0) {
+            write(0, "Handler reaped child", 20);
+          }
+          sleep(1);
+          errno = olderno;
+        }
+
+  -sys call like read, write and accept which takes longer than usual are called slow sys calls
+  -portability of signal handling can be pretty bad i.e difference unix systems could have different way they handle how the kernel react to a handler
+    eg: in some system once a sys handler occur for 1 signal, the handling is then set to default mode. So we much explicitly make to do the handling permanantly
+        in some systems slow sys calls, once inturrupted by some signal are not resume once the handling is done. Instead it's returned to the user
+    
+    to mitigate with we have signalaction function to set a meta for signal() function:
+      #include <signal.h>
+      int sigaction(int signum, struct sigaction *act, struct sigaction *oldact);
+      
+    we wrap this around Signal function to make it easier for us, so we don't have to set it up every time.
+
+  
+      handler_t *Signal(int signum, handler_t *handler) {
+        struct sigaction action, old_action;
+
+        action.sa_handler = handler;
+        sigemptyset(&action.sa_mask); /* Block sigs of type being handled */
+        action.sa_flags = SA_RESTART; /* Restart syscalls if possible */
+
+        if (sigaction(signum, &action, &old_action) < 0)
+          unix_error("Signal error");
+        return (old_action.sa_handler);
+      }
+
+    here's the sigaction struct fm
+      struct sigaction {
+      void     (*sa_handler)(int);          // 1. The basic handler function
+      void     (*sa_sigaction)(int, siginfo_t *, void *); // 2. Advanced handler
+      sigset_t   sa_mask;                   // 3. Signals to block during handler
+      int        sa_flags;                  // 4. Special behaviors
+      };
+
+8.5.6
+  Synchronizing sig handler with the main to avoid concurrency bugs
+    In the following code:
+    void handler(int sig) {
+      int olderrno = errno;
+      sigset_t mask_all, prev_all;
+      pid_t pid;
+
+      Sigfillset(&mask_all);
+      while ((pid = waitpid(-1, NULL, 0)) > 0) { /* Reap a zombie child */
+        Sigprocmask(SIG_BLOCK, &mask_all, &prev_all);
+        deletejob(pid); /* Delete the child from the job list */
+        Sigprocmask(SIG_SETMASK, &prev_all, NULL);
+      }
+      if (errno != ECHILD)
+        Sio_error("waitpid error");
+      errno = olderrno;
+    }
+
+    int main(int argc, char **argv) {
+      int pid;
+      sigset_t mask_all, prev_all;
+
+      Sigfillset(&mask_all);
+      Signal(SIGCHLD, handler);
+      initjobs(); /* Initialize the job list */
+
+      while (1) {
+        if ((pid = Fork()) == 0) { /* Child process */
+          Execve("/bin/date", argv, NULL);
+        }
+        Sigprocmask(SIG_BLOCK, &mask_all, &prev_all); /* Parent process */
+        addjob(pid); /* Add the child to the job list */
+        Sigprocmask(SIG_SETMASK, &prev_all, NULL);
+      }
+      exit(0);
+    }
+  the child created could die before addjob() runs, causing deletejob() to run (redendently) before addjob(). This is a bad race condition. So a better way is to block sigchild
+    during fork as well so even if thechilddies reallyy fast the parent won't receive the signal before it does it's add job stuff
+
+      sigset_t mask_one;
+      Sigemptyset(&mask_one);
+      Sigaddset(&mask_one, SIGCHILD);
+      while (1) {
+        Sigprocmask(SIG_BLOCK, &mask_all, &prev_mask);
+        if ((pid = Fork()) == 0) { /* Child process */
+          Sigprocmask(SIG_SETMASK, &prev_mask, NULL);
+          Execve("/bin/date", argv, NULL); -> we unblock the sigchild for excev cuz this program might need the signal stuff for itself so we shouldn't block that for them
+        }
+        Sigprocmask(SIG_BLOCK, &mask_all, &prev_all); /* Parent process */
+        addjob(pid); /* Add the child to the job list */
+        Sigprocmask(SIG_SETMASK, &prev_all, NULL);
+      }
+
+8.5.7
+  Explicitly waiting for signals:
+    Sometimes you gotta just wait for the signal to do some processing
+    one way to do that:
+
+      volatile sig_atomic_t pid;
+
+      void sigchild_handler(int signum) {
+        int olderron = errno;
+        pid = waitpid(-1, NULL, 0);
+        errno = olderron;
+      }
+
+      void sigint_handler(int signum) {}
+
+      int main() {
+        sigset_t set, old_set;
+        sigemptyset(&set);
+        sigaddset(&set, SIGCHLD);
+
+        signal(SIGCHLD, sigchild_handler);
+        signal(SIGINT, sigint_handler);
+        sigprocmask(SIG_BLOCK, &set, &old_set);
+        if ((pid = fork()) == 0) {
+          exit(0);
+        }
+        pid = 0;
+        sigprocmask(SIG_SETMASK, &old_set, NULL);
+        while (!pid)
+          ;
+        exit(0);
+      }
+  but the loop while(!pid) is wasteful here, a better way would be to use:
+    #include <signal.h>
+    int sigsuspend(const sigset_t *mask);
+    this function suspends the current process until it receives a kill signal or a signal with registered signal handler for current process. It also replaces the current block 
+      set with the given mask. AND it's atomic i.e uninturruptable. So it's does the work of while loop above as well as the sigprocmask() function while the program is suspended
+      and the process can do some other stuff than just stay there and do the while loop again and again
+      example program:
+
+        volatile sig_atomic_t pid;
+
+        void sigchild_handler(int signum) {
+          int olderron = errno;
+          pid = waitpid(-1, NULL, 0);
+          errno = olderron;
+        }
+
+        void sigint_handler(int signum) {}
+
+        int main() {
+          sigset_t set, old_set;
+          sigemptyset(&set);
+          sigaddset(&set, SIGCHLD);
+
+          signal(SIGCHLD, sigchild_handler);
+          signal(SIGINT, sigint_handler);
+          sigprocmask(SIG_BLOCK, &set, &old_set);
+          if ((pid = fork()) == 0) {
+            exit(0);
+          }
+          pid = 0;
+          while (!pid)
+            sigsuspend(&old_set); // wnen it receives a SIGINT, pid will still be 0 so
+                            // the process is suspended again
+    // when it receives SIGCHLD, pid will be some number other than 0 and we come
+    // out of loop and exit!
+    exit(0);
+  }
+
+NOTE: the signal currently being handled is automatically in the blocked signal list added by the kernel

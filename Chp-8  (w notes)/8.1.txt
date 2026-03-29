@@ -1,0 +1,85 @@
+8.1.0
+  -Exception: Abrupt change in control flow in response to some change in processor's state
+  -when a processor detects some even has occured it makes an indirect procedure call thru a jump table to a OS subroutine (the exception handler) designed to process the event
+  -once this exception handling finishes one of three things happen:
+    -control flow is handed back to instruction that was executing before the exception happen
+    -control flow is handed to the instruction that would have executed next in case the exception had not happen
+    -the inturrupted program is aborted
+
+8.1.1
+  -Each type of possible exception that can occur in a system is assigned a unique non neg int number, some assigned by OS kernel dev some by hardware dev
+      *kernel dev assigned could be sys calls, signals from I/O
+      *hardware dev assigned could be divide by zero, page faults, memory access violations, break-points, and arithmetic overflow.
+  -At sys boot time the OS initializes the system jump table called the exception table so entry k contais address to exception handler for exception k and at run time the processor
+        determins the corresponding exception number and jumps to the handler thru that table
+  -Exception handler's address is k + some base address. That base address is stored in exception table register, the handler itself's stored in the system memory (RAM)
+  -Calling exception handler's like calling a normal procedue except the following differences:
+      *while the return address is pushed into stack like normal call, which one depends on type of exception, next or current instruction's address?
+      *processor stores addition process states, the EFLAGS (the collective of all flags) and other stuff
+      *saving all register itself is done by the error handler which pops the register back after it's done
+      *all of the above are pushed to the kernel stack as control is handed to kernel for exception handling by the user program
+      *exception handlers run in kernel mode and have complete access to all system resources
+  -After the exception is handled a special "return from inturrupt" instruction is run which pops all the essential info from stack to the register and restores user mode
+
+8.1.2
+  Types of Excpetions;
+    -Interrupts: It's async in the sense that they are not part of the instruction itself. 
+                In normal high level programming, async/ await means whenever any await instruction is executing, the async function suspends for a while and it's last state is 
+                  stored in the stack and the cpu is free to do other things. The await instruction is usually network data fetching or some other i/o process
+                But hardware async just means cpu "violently" stops the program's execution midway (after the current instruction finishes), stores it's latest state does the
+                 inturrupt handling and returns the control flow to the next instruction
+                Excpetions cause due to I/O devices are called inturrupt
+                Only exception type to occur async!
+
+    -Traps and Sys calls: This one happens as a part of the instruction so it's sync
+                          We as a programmer can call syscall to access various kernel level services like fork, read, execev etc
+                          Regular functions are run in usermode, syscalls are run in kernel mode
+                          Also returns to the next instructin like Interrupts
+
+    -Faults: Exceptions that occur from error conditions that the system might be able to correct. 
+             Page fault is a good example. It's when a program tries to read forma virtual memory but the data's not there so system loads in different page (4KB) and executes
+              the instruction agian
+             - Returns to currenct instruction unlike the last 2 if success, else runs abort 
+    -Aborts: Fatal error that gives the control to abort handler and the application program causing it will terminate
+
+8.13
+  -Upto 256 different types of exceptions in x86-64 systems
+  -LInux/ x86 faults/aborts:
+      -General protection error's the one causing seg faults!! exception-13. Occurs when we try to access undefined location of virtual address or try writing to ro sections. Linux
+      does try to recover from this and does seg fault
+      -Machine check (exception 18) caused by fatal hardware error
+      -Divide by zero is (exception 0) - when we divide by zero or the result of a divide instruction is too big for desitnation operad
+
+  -Linux/ x86 sys calls:
+    Using write and _exit syscalls in C:
+      int main()
+      {
+        write(1, "hello, world\n", 13);
+        _exit(0);
+      }
+    
+    In assembly
+      .section .data
+      string:
+      .ascii "hello, world\n"
+      string_end:
+      .equ len, string_end - string
+      .section .text
+      .globl main
+      main:
+      First, call write(1, "hello, world\n", 13)
+      movq $1, %rax write is system call 1
+      movq $1, %rdi Arg1: stdout has descriptor 1
+      movq $string, %rsi Arg2: hello world string
+      movq $len, %rdx Arg3: string length
+      syscall Make the system call
+      Next, call _exit(0)
+      movq $60, %rax _exit is system call 60
+      movq $0, %rdi Arg1: exit status is 0
+      syscall Make the system call
+
+    -We have to store the trap's code in register %rax, the corresponding args we wanna give in %rdi, %rsi... (the usual ones)  and call it
+      Some of those syscalls codes:
+        read - 0
+        write - 1
+        (look in page 756)

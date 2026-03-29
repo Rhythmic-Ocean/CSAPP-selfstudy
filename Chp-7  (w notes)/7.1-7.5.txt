@@ -1,0 +1,135 @@
+7.1
+  Compiler Drivers:
+    Provided by compilation systems like GNU C Compiler which consistes of language preprocessors, compiler, assembler and linker
+    Preprocessor - turns .c to a .i file after translating all the preprocessor directives (cpp in GNU)
+      cpp [other arguments] main.c /tmp/main.i
+    Compiler - turn a .i to a .asm file, i.e an assembly(cc1 in GNU) 
+      cc1 /tmp/main.i -Og [other arguments] -o /tmp/main.s
+    Assembler - turns .asm to .o a binary reallocable object file (as in GNU)
+      as [other arguments] -o /tmp/main.o /tmp/main.s
+    Linker - links multiple binary reallocable object file into one binary executable file (ld in GNU)
+      ld -o prog [system object files and args] /tmp/main.o /tmp/sum.o
+    ./main -> runs the executable
+
+    Then the shell invokes the loader function in OS that loads the executable file main into memory and transfers control to beginning of the program
+
+7.2 
+  Static Linking
+    -linux's ld is a static linker, they take a collection of .o files and create a fully executable binary output
+    -the .o (reallocable object file) consists of various sections. Some store instruction, some global/ static vars and some unitialized vars.
+    NOTE: only declarations and definitions are legal in global namespace in C, or any namespace in C++, in both cases you need to be inside functions for assignment.
+          It's cuz all statements should be inside functions
+          One exception in C++ is dynamic allocation, which allow assignment thru function return
+          So any global/static variable declarations are stored in .bss section of .o file and any global/static variable definitions in .data section, and the actual instructons in .
+            txt section
+          Also functions are in .txt sections along with all local variables, all of them are part of instructions. Only global/static variables get special treatment
+          Function are also mapped in .symtab section, basically has the function name, address in .text section and type (static or global, for visibility)
+
+    -Creation of an executable binary involves 2 steps:
+      Symbol resolution: connection symbols defined in .o with symbol definitions
+      Reallocation: memory is allocated starting with address 0 by the assembler, linker basically  maps it into real (virtual) memory of the OS (I think?)
+
+7.3 
+  Object Files:
+    -Comes in 2 flavours:
+      Reallocable object files: Contains data in binary form such that it can be combined with other files of similar type to form an executable
+      Executable obj file: contains binary code and data in such a form that it can be loaded directly into memory and executed
+      Shared object file: special type of reallocable object file that can be loaded into memory and linked dynamically at load or compile time
+        NOTE: load time - the brief time period between typying ./main and the first line of main() executing
+              object module - incomplete object file, but usually interchangabled terms
+    -Compilers and assemblers make reallocable and shared obj file, but only linkers make executable obj file
+    -Object files vary in orginization from system to system, linux uses the formal called Executable and Linkable Format (ELF), Windows uses Protable Executable (PE)
+
+7.4 
+  Relocatable Object Files:
+    -Structure:
+      ELF header: 
+                  -begins with 16 byte sequence that contains info about the system's word size and byte alignment (endianess)
+                  -this is followed by other info likeize of the ELF header, type of object file (relocatable, executable or shared), machine type (x86, risc-v) and offset of the 
+                    section header table
+      Section Header Table:
+                  -location and sizes of various sections is in section header table (it's the last part of this file)
+      -Between these 2 we have rest of the sections
+      They are:
+        -.text: contains the actual insstructions in machine code
+        -.rodata: contains read only data like string literal when u do printf
+        -.data: initialized global and static vars
+        -.bss unitialized global/ static vars
+        -.symtab: contains info about functions and global variables that are that are defined and reference in the program
+        -.rel.text: contains location in .text section that needs to be modified once linker combines various object files. Usually  locations where functions and global vars are 
+          referenced
+        -.rel.data: if u have global vars that is a pointer for another global var, or externally defined function it's stored here so linker can resolve the pointer
+        -.debug: debugging symbol table with entries for local variables, need -g flag
+        -.line: mapping between machine code and C lines, need -g flag
+        -.strtab: string tables for symbol table in .symbtab and .debug section as well as for section names in section header. Contains bunch of null temrinated strings 
+          NOTE: symtab, section header table, .debug(which maps local vars to it's definition) don't actually have actual string, they only have array of offsets and these offsets
+                are used in strtab by the linker to read the actual names of the identifiers
+
+7.5
+  Symbols and Symbol table:
+    -Each reallocatable object module has symbol table (.symtab) that contains info about symbols defined and referenced in the module
+    -Types:
+      -Global symbols (non static C functions and global variables) defined here and referenced by other functions
+      -Global symbols referenced by the module but defined in other object files, they are called externals
+      -Local symbols defined and referenced exclusively by this module, like static variables, and static functions. Visible anywhere withing the module (except local statics) but 
+        not to be referenced by other modules
+
+    NOTE:Local non static vars are defined in run time stack not in symtab. But for static locals, they are not managed in stack and placed in .data or .bss with local linker symbol
+        in the .symtab with unique symbol name. Eg:
+          int f(){
+              static  int n = 1;
+            }
+          int g(){
+              static  int n = 1;
+            }
+        Here, compiler will export thee symbols under different names, like x.1 and x.2 and symbol table, built by assembler which uses the symbols exported from compilers uses int
+        to make the symbol table
+    -Format of a symbol in symbol table:
+      typedef struct{
+        int name; //object's name, this has the array offset for the names stored in string table, all of the actual names are in string table
+        char type; //fnc or data (4 bits)
+              binding;//local or global
+        char reserved;//unused
+        short section;//which section is it in, array to the specific section's info in section header table
+        long value;/* -Relocatable: Offset from section start! 
+                      -Executable: Absolute Virtual Address */
+        long size;//obj size in bytes
+      }ELF64_Sym
+      -In above, there are 3 special valus for section (they only exist for reallocable files, not executables):
+        ABS-for symbols that should NOT be relocated. Most symbols are stored with their relative addresses, but for these symbols their value is etched into the virtual memory
+            so the linker does not need to toch it for reallocation
+        UNDEF-for symbols referenced here but defined elsewhere so the liker does not look at the symbol table and looks elswhere for it's definition
+        COMMON-for unitialized GLOBAL data obj yet to be allocated, value gives alignment requirement and size gives the min size. This is legacy fetaure to cover cases for times 
+               when extern was not required when u had multiple global vars with same name without extern. That way as long as it was unitialized it could be used in any files.
+    NOTE: For a program like this:
+      extern int buf[];
+
+      int *bufp0 = &buf[0];
+      int *bufp1;
+
+      void swap()
+      {
+        int temp;
+
+        bufp1 = &buf[1];
+        temp = *bufp0;
+        *bufp0 = *bufp1;
+        *bufp1 = temp;
+      }
+      -for int*bufp0, it's initialized so it's stored in .data section, but it's offset in .data is also kept in .rel.data section so the linker can look into the absolute address
+        of buf[0] after the file where it's defined is linked
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

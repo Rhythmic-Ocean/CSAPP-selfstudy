@@ -1,0 +1,121 @@
+Relocation:
+  -merging the input reallocation object modules and assigning run time address to each symbol
+  -Relocation occurs in 2 steps:
+    -Relocating sections and symbol definition: Sections of different input modules are merged and all the sections, and symbols are provided with run time memory addresses.
+    -Relocating symbol references within sections: all symbol references in section body should now point to the symbol's corresponding run time memory address, the linker relies on 
+                                                    relocation entries for this
+
+7.7.1
+  Relocation entries:
+    -When assembler generates the object module, it doesn't know the actual location where the data will be stored. Nor does it know anything about the external globals and function
+      referenced in it's module. So wheenver it encounters references to objects whose actual address is unknwon, it generates a relocation entry for that object telling linker what
+      to do with this reference once all the input modules are merged into an executable.
+    -Relocation entires for code are stored in .rel.text and for data it's in .rel.data
+    -Format of an relocation entry:
+      typedef struct {
+        long offset; /* Offset of the reference to relocate, the offset of the symbol withing the section (.text if the entry's from .rel.text, .data if it's from .rel.data) */
+        long type:32, /* Relocation type(more detail below) */
+        symbol:32; /* Symbol table index i.e this symbol's entry index in symbol table*/
+        long addend; /* Constant part of relocation expression, if we had to find for int a[2], offset will give us location for a[] and addend will be 8 (2*sizeof(int)) */
+      } Elf64_Rela;
+    -Type of relocation types (there are 32, some are arcane af, so we only deal with 2 here):
+      -R_X86_64_PC32: for cases where we want the linker to put relative address to the reference (like for function calls)
+      -R_X86_64_32: for cases where we want the linker to put the absolute address to the reference (for data). (or R_X86_64_64 for 64 bit address)
+    NOTE: the above 2 relocation type assumes small code model that does not support executable file larger than 2GB
+
+7.7.2
+  Relocating Symbol References:
+    -Relocating algorithm:
+    NOTE: here s means like line number of a section like .text in file and Addr(s) is like the it's address during runtime!
+      foreach section s{
+        foreach reallocation r{
+          rptr = s + r.offset; //place in the actual file where this edit needs to be done!
+          if(r.type == R_X86_64_PC32){//this means we need relative address
+              refaddr = ADDR(s) + r.offset;//referencing the actual instruction address, where the PC counter will actually be when function is called
+              *refptr = (unsigned)(ADDR(r.symbol) + r.addened - refaddr);//calculating relative address of the function's definition (in sybtab) wrt the PC counter that just 
+                                                                            called it
+          }
+          if(r.type == R_X86_64_32){
+              *refptr = (unsigned)(ADDR(r.symbol) + r.addend);//assigning the actual address, to ref ptr like in case of a global variable
+          }
+        }
+      }
+
+
+    -Example of realocation and relocating algorithm in action:
+      For a main.o generated from this main.c file:
+        int sum(int *a, int n);
+
+        int array[2] = {1, 2};
+
+        int main() {
+            int val = sum(array, 2);
+              return val;
+        }
+      upon doing objdump -dx main.o > main.txt, we get this as one of the output's snippet:
+      NOTE: this is NOT the actual section in .text secion of an elf file, 
+              e: R_X86_64_32	array AND
+              13: R_X86_64_PLT32	sum-0x4 are added by objdump here for clarity!
+        0000000000000000 <main>:
+          0:	55                   	push   %rbp
+          1:	48 89 e5             	mov    %rsp,%rbp
+          4:	48 83 ec 10          	sub    $0x10,%rsp
+          8:	be 02 00 00 00       	mov    $0x2,%esi
+          d:	bf 00 00 00 00       	mov    $0x0,%edi
+              e: R_X86_64_32	array
+          12:	e8 00 00 00 00       	call   17 <main+0x17>
+              13: R_X86_64_PLT32	sum-0x4
+          17:	89 45 fc             	mov    %eax,-0x4(%rbp)
+          1a:	8b 45 fc             	mov    -0x4(%rbp),%eax
+          1d:	c9                   	leave
+          1e:	c3                   	ret
+      Here we can see relative relocation and absolute relocation in action!
+        -in line 4 we can infer that the program is preparing the stack for the array
+        -in line 5, the prog is putting number 2 in esi for number of element in array
+        -in line d, a placeholder is placed 00 00 00 00, for the upcoming array, those are locations e,f, 10 and 11 the "holes" that needs to be patched
+        -right next to it is the line that's in format we have described before:
+            typedef struct {
+              long offset; /* Offset of the reference to relocate, the offset of the symbol withing the section (.text if the entry's from .rel.text, .data if it's from .rel.data) */
+              long type:32, /* Relocation type(more detail below) */
+              symbol:32; /* Symbol table index i.e this symbol's entry index in symbol table*/
+              long addend; /* Constant part of relocation expression, if we had to find for int a[2], offset will give us location for a[] and addend will be 8 (2*sizeof(int)) */
+            } Elf64_Rela;
+            0xe -> offset, R_x86_64_32 is the type, array is the symbol name(even tho it will be stored in string table irl), and there's no adden for array but for sum we can see an
+              extra -0x4.
+              It's similar for sum except it's type being relative
+        -With the info right after line d and 12, the linker after determining the actual runtime memory of the symbols will place the address that needs to be jumped relative or 
+          absolute to the instruction location
+        -Say linker finds the sum function locaion to be in x(in hex) address, then we can see on line 13:
+                call 17 <main+0x17>, that will becomes
+                call (x) <main + 0x(x)>
+          The number that' beside x is the target address of the function, but the relative address is 
+            target = source + relative
+            relative = x - y; where y is the run time address of line 17 determined by linker, the line right after call
+            and this number in hex fomate will be in the actual machine code cuz that's a function and we use relative address for that
+            So this:
+              12:	e8 00 00 00 00       	call   17 <main+0x17>
+            might become:
+              12:	e8 (representation of x - y)      	call   x <main+0xx>
+              eg:
+                (a) Relocated .text section
+                    00000000004004d0 <main>:
+                    4004d0: 48 83 ec 08         sub $0x8,%rsp
+                    4004d4: be 02 00 00 00      mov $0x2,%esi
+                    4004d9: bf 18 10 60 00      mov $0x601018,%edi 
+                    4004de: e8 05 00 00 00      callq 4004e8 <sum> 
+                    4004e3: 48 83 c4 08         add $0x8,%rsp
+                    4004e7: c3 retq
+                    00000000004004e8 <sum>:
+                    4004e8: b8 00 00 00 00       mov $0x0,%eax
+                    4004ed: ba 00 00 00 00       mov $0x0,%edx
+                    4004f2: eb 09               jmp 4004fd <sum+0x15>
+                    4004f4: 48 63 ca             movslq %edx,%rcx
+                    4004f7: 03 04 8f             add (%rdi,%rcx,4),%eax
+                    4004fa: 83 c2 01             add $0x1,%edx
+                    4004fd: 39 f2                 cmp %esi,%edx
+                    4004ff: 7c f3                 jl 4004f4 <sum+0xc>
+                    400501: f3 c3                 repz retq
+                    
+                    Here, in asm code we have callq 4004e8 which is the absolute address of sum, BUT in machine code, it says e8 05 00 00 00 00, or which e8 just means callq. So it 
+                      has figured out that the relative address is (4004e3[instruction right after callq] - 4004de) = 05.
+

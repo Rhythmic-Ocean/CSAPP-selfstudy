@@ -1,0 +1,14 @@
+9.10
+  Garbage Collectors:
+    -maintain some kind of reachibility node stuff, and if some node is reachable form any root node then it's good, else it needs to be cleared
+    -they can either run in parallel to the process in a different thread or run on demand 
+    -one implementation is everytime malloc is called and it can't find any free, it first calls the garbage collector in hopes of finding some free memory and if it deosn't find 
+      anything free, only then does it request the operating system for extra memory
+
+9.10.2
+  Mark&Sweep Garbage Collectors:
+    -consist of mark phase which marks all reachable and allocated descendent and sweep which deletes all unmarked stuffe
+
+9.11
+  NOTE: calloc does initialization to 0 plus allocation, malloc only does allocation
+      : use fgets instead of gets, latter has no word limit stuff

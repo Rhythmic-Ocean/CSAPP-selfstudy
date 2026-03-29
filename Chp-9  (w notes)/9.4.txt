@@ -1,0 +1,34 @@
+NOTE:
+  VP - virtual page
+  PF - physical frame
+9.4.0
+  -every single process gets their own page table, which naturally means different virtual spaces
+  -BUT differet VP from different processes can take up the same physical frame, different VP from same process can share the same PF too but there's rarer:
+    eg:
+      VP1 of process j can take PF7 which is also taken up by VP4 of process k
+  -simplifying linking:
+      -separate address space means each process can share the same basic format
+      -like the addressing always starting at 0x400000 of the virtual address of a process, stack always occupying the top portion of memory, data/text segment the bottom etc etc
+      -this uniformity very much simplifies the linking process
+  -simplifying loading:
+    -when the loader "loads" an obj file into the process, it's just making a new page table and points the page table entries to the appropriate location of .obj and .text file in
+      the disk.
+    -the loader does not actually load the stuff into the primary memory, it's paged in automatically with demand paging and when page fault occurs
+    -instead page entries are maded into the page table with whatever with the PTE pointing towards the respective position of the segmenets in the obj file
+    -and the physical location of the obj file itself is stored somewhere and the above is used as offset to find the location
+  
+  simplifying sharing:
+    -when 2 process wanna use printf, instead of having 2 pages wht same stuff about printf, there's just one page and both of the processes's respective PTE points towards the same
+        place in the physical frame, making it easier and simpler to share stuff between different spaces
+    -in case where data are private, each process are given a private physical frame
+
+  simplifying memory allocations:
+    -when some space is requested thru malloc for some process, the entry is made in page table but the entry itself points to some arbitary location in the physical memory. The 
+      of the space itself is NOT fulfilled until the corresponding page is demanded
+
+9.5:
+  -we shouldn't allow any process have access to any virtual page, a process that has read only perm to a VP should not be able to wire, a process running on user space should not be
+    able to touch kernel space stuff, a process should not be able tot ouch other process's private data etc etc
+  -for this each VP when accessed by a process has 3 extra bit that describes it's relation with the process SUP, R or W. If SUP is 0 that means unless the process is in kernel mode
+    it can't access this VP. if R is 0, that means it shouldn't access it at all so segfault is sent out, if W is 0, then segfault is sent if process tries to write on it
+

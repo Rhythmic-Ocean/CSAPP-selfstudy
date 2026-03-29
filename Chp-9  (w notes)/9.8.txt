@@ -1,0 +1,113 @@
+NOTE: 
+Memory Mapping
+9.8.0
+  -virtual memory area for each process can be initialized by mapping it to various sections of the executable obj file as well as mapping it to be empty
+  -for section that gives data to process like .text or .data, the mapping is called to have being done through regular linux file system. Basically the sections are divided into page
+      sized chunks and mapped in PTE. They are only swapped in in main memory when called on by the CPU
+  -For sections that write only with nothing being given to the process, we use "anonymous files", where the required amount of memory is zero intiated. For stacks and heaps when we
+    mallo. Also called demand zero pages. ALo know tjat these stuff needs to be written into the disk so they needed to maintain themselves in an extra spece in the disk called swap 
+    which is slower but works
+
+9.8.1
+  For shared objects
+    -for shared objects if they are shared, like a dynamic library then virtual addresses of different processes are mapped to the same physical address in main memory
+    -for private objects, if it's read only and if two different processes has to read on it then they still share the same physical place, but if one of them write, then protection
+      fault is triggered and kernel makes a different copy of whatever part is being written to and have it be in a seperate place in physical memory. It also changes the PTE for the
+      offending process, this technique is called copy on write. 
+    -For private objects, when the program's only doing read, then in PTE, this area is marked as read-only, but in vm area struct it's flagged as private copy on write so when 
+      protection fault occurs the fault handler sees private copy on write flag and does the copy things and gives the process read/write process for this object
+
+9.8.2
+  How fork works:
+    -when fork is created from current process, varios data structure is created for the new process and a new PID is assigned to it, but the mm_struct is same as that of current 
+      process, and flag for each process is set as read only and each struct ares in both process is flaggd as private copy on write so when write occurs, only then the copy happens
+
+9.8.3
+  How excev works:
+    -when we run something like excev("a.out", NULL, NULL); in current process then:
+      -everything that's in user area of the virtual address space is wiped out
+      -private area like the .text, .data .bss stack and heap are mapped next and all set on private copy on write. COde and data area are mapped to .text and .data section of the 
+          object file. .bss, heap and stack are demand zero if initially zero length and mapped into an anonymous file
+      -shared libraries like libc.so are put in shared area and mapped into shared region in memory
+      -set PC to current process's contextto point out the entry point of code's start
+
+9.8.4
+  User level memory mapping:
+    -we can use mmap to manually map certain portions of virtual memory to some place in physical memory
+      #include <unistd.h>
+      #include <sys/mman.h>
+      void *mmap(void *start, size_t length, int prot, int flags, int fd, off_t offset)
+        ABOUT THE ARGUMENTS:
+          *start -> start place in virtual memory. Just an hint for the kernel, might not take this into account. Usually put as NULL
+          length -> length of memory requested in bytes
+          prot -> combination of bits describing access permission of this memory set:
+            PROT_EXEC -> is executable
+            PROC_WRITE -> Read/Write perm
+            PROC_READ -> Read only perm
+            PROC_NONE -> not accessable
+
+          flags -> combo of bits describing the memory's nature:
+            MAP_ANONA -> Maps as anonymous file, does deman zero paging
+            MAP_PRIVATE -> Maps as private memory space with private copy on write setting
+            MAP_SHARED -> Maps a shared memory space
+
+          fd -> we usually get this thru open() function:
+            int fd = open("o.so", O_RDONLY);
+            if(fd == -1){
+                stderr("Error");
+                exit(0);
+            }
+            fd = 0 -> stdin
+                 1 -> stdout
+                 2 -> stderr
+
+          offset -> offset for the file we wanna map into our virtual memory. For a 100KB file, we wanna map the last 4KB we set this as 96*1024 and it will map the last 4KB in some
+                    random spot of our virtual memory if start is NULL, else it will just map the given address in start
+
+        NOTE: if flag is set as MAP_PRIVATE or MAP_SHARED then we NEED to provide our custom fd through open() function!
+  
+  -Using mnumap(void* start, size_t length); to delete the given region of memory for given start address (in virt memory) and length
+
+    USAGE mmap:
+
+    #include <fcntl.h>
+    #include <stdlib.h>
+    #include <sys/mman.h>
+    #include <sys/stat.h>
+    #include <unistd.h>
+
+    int main(int argc, const char *argv[]) {
+      struct stat stat;
+      if (argc != 2) {
+        exit(0);
+      }
+      int fd = open(argv[1], O_RDONLY);
+      if (fd == -1) {
+        exit(0);
+      }
+      fstat(fd, &stat);
+      off_t size = stat.st_size;
+      void *buf = mmap(NULL, size, PROT_WRITE, MAP_PRIVATE, fd, 0);
+      write(1, buf, size);
+      return 0;
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

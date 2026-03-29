@@ -1,0 +1,50 @@
+9.6.0
+  -Address translation
+  -PTBR (Point table base register) moves with the cpu. As the cpu hops into a new process PTBR is there holding the address of that process's page table in the main memory
+  -when cpu wants some data in some vaddr, the MMU gets the vaddr, looks it up on PTBR the page table and finda the page table for this process in main memory
+  -vaddr is divided into virtual page number (VPN) it's p-bit and virtual page offset(VPO) which is n-p bits
+  -VPN is used to find the PTE (page table entry) in the page table. For eg, for VPN 0 the corresponding PTE0 and so on...
+  -we get the corresponding Physical page number (PPN) from the PTE along with the valid bits and everything which is sent to MMU
+  -In case of valid bit on MMU concatinates the PPN and VPO (or PPO, physical page offset) to get the final physical address which is used to get the required data
+  -In case of valid bit off, MMU triggers page fault, kernel takes over rolls out the fault handler, updates the PTE and gives ack control to the curren instuctions
+  -For a P sized page, size of PPO is p where P = 2^p
+        eg: if for a system a page's size is 1KB i.e 2^10 then that  system's PPO and VPO is of size 10
+            likewise if it's 32 bit physical memory then PPN is 22 bits and for 64 bit virt memory VPN is 54 bits
+
+9.6.1
+  -the cpu performa cache search thru physical addressing i.e the VPO, and vp searching thru MMU in parallel
+  -when cpu asks for some data with virtual address, it's split into 2 pars, VPO goes to the cache which narrows down where the required data might be and VPN is taken by the MMU 
+    which goes on a trip to look for the PPN thru Page table
+  -when MMU comes back with the address, it checks the filter created by the cache to see if there's any match. If there's one then it's a cache hit! If not MMU also takes the VPO
+    and does as in previous section to get the real stuff.
+
+9.6.2
+  -There is a specialized cache called TLB (translation lookaside buffer). It exclusively stores PTE
+  -It associates VPN with appropirate PPN, with valid bits and everything in between.
+  -VPN is split into 2 significant parts, the TLBT(TBL Tag) and TLBI(TBL Index).
+  -TLB is a cache with sets and cache lines like normal cache like, the TLBT is used for looking up the sets, so if there's 2^t sets here, the size of TLBT is t bits and for TLBI it's
+    VPN's total size - t
+  -So processor gives VPO and VPN to caches and MMU respectively like before. MMU looks at TLB first for requirend PTE, if it found it there then it's really fast, would be even 
+    better if it then found the corresponding data in one of the general purpose cache
+  -If PTE is not there it could be in one of the general purpose cache too, cuz MMU HAS THE PHYSICAL ADDRESS OF THE PAGE TABLE AND WITH VPN IT ALSO HAS THE PADDR OF REQUIRED PTE
+  -If it's a hit, then good else we do as previous
+
+9.6.3
+  Multi level page table:
+    -using multiple page table in hierarchy to get the final physical address from an virtual address
+    -problem it solves:
+        to map a 32 bit virtual address with each page being 4KB with 4 byte PTE requires about 4MB size of sapce and doing that for each process is unsustainable, even more so for 
+          64 bit vaddr
+        multi level paging is one way to compress this page to resonably fit in the memory
+    -simple demo:
+      suppose a 32 bit vaddr system, so our virtual address space size is about 4GB. Assume each page size is 4KB and each PTE size is about 4 byte. 
+      let's have 2 levels of page table: level 1, each PTE is for mapping 4MB worth of page i.e 1024 other PTE in level 2 page which will then each map actual VP in memory/disk
+      PTE0 of level 1 page table maps to the base of the chunk in level 2 table holding a consecutive 1024 PTE addresses, each of those 1024 PTEs map to individual VP
+      If any of the PTE in level 2 page are active (i.e if there's something in corresponding VP it's pointing) only then is the level 1 PTE pointing to level 2 PTE's base is active
+        and the all of 1024 PTE in level 2 for that level 1 PTE is initialized
+      Thus at the beginning only level 1 page table exists. After that level 2 page table come into existence in chunks (1024 PTE) rather than at once depending on how the process
+        creates/ accesses them
+      Now instead of just 2 levels, there could be k different levels, each initializing other table. Any level j table from 1<=j<=k-1 points to and initializes a j+1 table and the 
+        final table k is the only one pointing to actual VP
+      even tho it might look like it would make system slow, the overhead is not much
+

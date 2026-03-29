@@ -1,0 +1,10 @@
+-older comps used physical addressing
+-new computer use vaddr, they have memory management unit (MMU) that translate vaddr to paddr on the fly using lookup table stored in main memory managed by os
+
+9.2
+  -for a n-bit computer, a virtual memory has 2^n memory spaces
+  -for physical memory the space M does not necessary need to be some power of m
+  -each data object can have independt address spaces in v address space and p address space
+
+
+

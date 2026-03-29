@@ -1,0 +1,37 @@
+-x86-64/ Linux Virtual Memory stuff
+9.7.0
+  -even for a 64 bit system it only uses 48 or 52 bits for virtual addressing leadint ot anywhere form 256TB to 4PB of virtual address space
+  -the upport half of this 256 TB is kernal space and lower half is user space, and all starts after 0x400000
+  -each processor core contains it's own MMU, L1 d-TLB and L1 i-TLB amongst other things
+
+9.7.1
+  -address translation:
+    -given i7 core processor used 4 levels of page table to map virtual table, for level 1 to 3 the following were the properties:
+        the LSB, present bit is always 1 cuz each corresponding child table is 1
+        then there's R/W bit, to know if it had read only or read and write permission
+        there's U/S bit, to know if it can be accessed in user mode or not
+        there's a reference bit (A bit) that the hardware turns on every time it accesses something and kernel turns off when it periodically comes to check on it. It's used in it's
+          algorithm when deciding for a victim page during page swap
+
+9.7.2
+  -more about kernel space in virtual address space
+    -uppser half of the address space for ever process
+    -for all kernel address space, there are some amount of content that maps to the same palce in physical page
+    -kernel space contains process specific stuff different for each process like page table, task struct etc
+    -kernel space also maps each of it's virtual byte to a real byte in physical memory for easy access to everything. For eg, for a 128TB virtual space if u have 16gb ram about 16gb
+      is mapped to that physical ram. And it's not mapped in like written anywhere, it's just that when u wanna access 0x500 physical address, there's a base address in kernal space
+      that's equal to 0x0 in physical page, and 0x500 is just added to that and the MMU understands
+
+9.7.3
+  -each process has it's own data structure, namely task_struct. It's one of the most complex data structure in linux kernel
+  -it has a member mm, that maps to another data structure mm_struct which has 2 important members pgd and mmap
+  -pgd contains the base address of level 1 page table, and is pointed by the CR3 register everytime the processor comes to focus on this process
+  -mmap points to anoter data structure vm_area_struct that that has a bunch of structs pointing to different areas in virtual memory
+  -it includes, 
+    -vm_start: start of an area
+    -vm_end: end of an area
+    -vm_prot: read/write perm
+    -vm_flag: describt if it's shared or protected ares
+    -vm_next: point to next struct ares
+  the mmap struct only poits to the vm area struct of shared libraries area, vm_next them points to .data segmenet area and so on...
+  -NOTE there's some space in between vm_end and vm_next, and trying to access ares causes seg fault

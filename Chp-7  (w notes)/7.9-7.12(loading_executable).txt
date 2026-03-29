@@ -1,0 +1,117 @@
+7.9:
+  Loading an executable
+    -starts at address 0x400000 (virtual address), followed by the execuatable's data segement
+    -that's followed by the runtime heap that grows up as we allocate memroy thru malloc library
+    -that's followed by a region reserved for shared modules
+    -the user stack starts are the top, from the largest possible address (2^48 - 1) and it flows down
+    -the address abouve 2^48 is reserved for the kernel
+    -there's a gap between the code and data segement of the memory due to alignment issues
+    -there's also address space layout randomization (ASLR) that changes the absolute position of the heap, stack and shared modules during runtime but their relative positions remain
+      the same
+    -when we do ./prog the shell knows it's not any of the pre-existing command so assumes it's an executable and runs the prog file with something called a loader
+    -Any Linux program can invoke the loader by calling the execve function, 
+    -The loader follows the instruction of the program header and copies the code and data segements into memory as guided by the program headers
+    -after the memory initialization is complete the loader jumps to the start address of the _start function as defined in system object file ctrl1.o
+    -the _start function calls ystem startup function, __libc_start_main defined in libc.so
+    -that initializes the user defined main function, handles the return value and hands it back to the kernel as per necessary
+
+7.10:
+  Shared library and dynamic linking:
+    -Problems with static library:
+      -u have to manually update the library to use the newest version as an application programmer
+      -each program must have it's own set of modules from static library loaded, like if 1000 programs use printf() all of them individually must load the printf module in their
+        memory for usage, and this can be waste
+    -SHARED LIBRARIES: are object modules that can be loaded at either runtime or or load time at an arbitary memory address and linked with a program
+    -has extension .so in linux and DIL in windows
+    -For any particular library, there's only one .so file in the entire file system
+    -The code and data in .so libraries are shared by all files/ program using it unlike for static libraries which are copied to and embeddded in various executives
+    -A single copy of .text section of a shared libarey can be used by many different programs
+    -Creating a shared library:
+      $gcc -shared -fpic -o libvector.so addvec.c mulvec.c
+      $gcc -o prog prog.c ./libarith.so -> to link and run
+    NOTE: 
+        -for static libraries, all the linking process is done during compile time (after compilation and during linking phase), but for dynamic, only some of the linking process is
+          done in compile time. Like only relocation entries (writing in .rel.data and .rel.text) and symbol table info are passed along. If it was static, the code and data sections would be copied too.
+        -when the loader loads the prog, it sees that the linking is incomplete (dynamically linked executables have an extra interp. segment). This makes the loader call the dynamic
+          linker which then finishes the linking task and finally passes the control to the applications
+        
+7.11
+  Loading and linking shared library from applications
+    -it is also possible for an application to request the dynamic linker to load and link arbitrary shared libraries while the application is running, without having to link in the
+       applications against those libraries at compile time.
+    -it can be used for software distribution, providing updates thru shared library
+    -in older days web servers used to fork an instance of wat and run execev on it. It used CGI (Common Gateway Interface) mode to pack in user's info during execution. And kill the
+      process after we are done. But this was hugly expensive as it involved OS calls, and making a seperate ram chunk for each request on the webserver's way
+    -NOTE, the dynamic stuff is like the bank balance for certain account that changes every so often. For normal pages, the server just sends the entire file, but when generating
+      dynamic content, it will have to perform some calculations itself before presenting the file and for doing that the server needs to fork() and execev() the calculation script
+      everytime the balance is requested
+      -the newer way is to have that calculator as a part of shared library so when a request arrives from a Web browser, the server dynamically loads and links the appropriate 
+        function and then calls it directly. And it's stored in the cache too so any subsequent calls would be faster
+    #include <dlfcn.h>
+    void* dlopen(const char* filename, int flag); 
+      -opening up a shared library with given file name. It's symbols are resolved using any library that was opened with RTLD_GLOBAL flag previously
+      -If we do RTLD_NOW, all the global references are resolved immediatly
+      -if we do RTLD_LAZY flag, all refernces are resolved when first function call for this happens
+      -returns an handler pointer
+
+    #include <dlfcn.h>
+    void* dlsym(void* handler, char* symbol);
+      -takes the handle to previously opened library and returns the pointer to the provided symbol if it exists, returns NULL if not
+
+    void dlclose(void* handler);
+      -closes the dynamic file with given handler
+
+    const char* dlerror(void);
+      -returns the most recent error if previous instance of dlclose/ dlopen/ dlsym failed
+
+    Example program for dynamic linking during run-time
+      airth.c:
+        int summ(int a, int b){
+            return a + b;
+        }
+      $gcc -shared -fPIC -o libarith.so arith.c
+      main.c:
+        #include <stdio.h>
+        #include<stdlib.h>
+        #include<dlfcn.h>
+
+        int main(){
+          int (*sum)(int, int);
+          void* handler;
+          handler = dlopen("./libarith.so", RTLD_LAZY);
+          if(handler == NULL) exit(1);
+          sum = dlsym(handler, "summ");
+          if(sum== NULL) exit(1);
+          int ans = sum(2,3);
+          if(dlclose(handler)<0){
+              exit(1);
+            }
+          printf("%d", ans);
+        }
+      $gcc -o main main.c -ldl
+      $./main
+
+7.12
+  Program Independent Code (PIC):
+    -we have shared library in fixed physical RAM slot, and our size of virtual ram is about 2^32 (4GB) for 32 bit system and 2^48 (256 terabytes)
+    -in older times, for shared library physical RAM was mapped to the virtual memory in a fixed way. For eg: say libc is downloaded in hardrive, then it will be allocated a fixed
+      address in virtual memory. And whenever it's called upon the program will call the function/ data it wants from libc to that specific address only.
+        PROBLEMS:
+          -if libc grew by a few KB, it might push into some other shared library which will require us to push and re do the address mapping for all shared libraries
+          -We won't be able to benifit from ASLR as address for libraries will be fixed for all processes in that computer
+    -the newer way is to simply not do that, and have the code be independet of the shared library positioning in virtual memory. Now instead of fixed mapping of physical and virtual
+      RAM for shared library, the OS will assign place for the .so wherever it sees fit in the virtual memory. 
+      -To accomodate for this, the linker no longer uses absolute positioning for shared library calls, instead it uses relative address which will be edited during runtime by the OS
+        based on where it placed the shared library
+    NOTE: for shared library while the code (.text segment) is shared since it's read only, each process is assigned it's own data segment. However no matter where the shared lib is
+          placed in the virtual memory, the relative address between the any instruction in the code segment and any variable in data segment DOES NOT CHANGE
+
+  PIC Data/ Function References:
+    -For PIC code, the compiler cannot put any absolute virtual address in the executable, it's done during runtime by the dynamic linker.
+    -Insted the linker during compile time creates the .got sections where all of the external function/ global vars address live
+    -Whever references to EXTERNAL global/static variables occur during runtime in instruction, the code will always reference the GOT table
+    -Whenever references to EXTERNAL functions occur during runtime, the function calls the corresponding PLT section which refers to the address in correponding GOT table for call
+    NOTE: Addresss for external global references are resolved during load time for global variables, but during run time for external functions. The very first time a function is 
+          is called there's some overhead as the dynamic linker at that moment should search and put the corresponding function's reference in the GOT table. THIS IS called Lazy 
+          Binding
+

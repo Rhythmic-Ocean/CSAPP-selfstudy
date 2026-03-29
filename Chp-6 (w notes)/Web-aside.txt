@@ -1,0 +1,49 @@
+Blocking/tiling technique for temporal locality
+  It's to shrink a problem until it fits our L1/L2 cache, and work on it, until needed. Like here, for a really large matrix, we might have to jump around the matrix, and access
+  difference elements in different blocks repedeatly. However if we could fit the entire matrix in L1 cache the most significant overhead we will have to pay will only be the one 
+  that occurs due to cold miss first time we touch a block of memory. After we have that block in cache, it won't be replaced by any other memory block as our stuff fits in the cache
+  pretty good. Perfect temporal locality
+
+
+
+  void bijk(double A[], double B[], double C[], int n, int bsize){
+    int i, j, k , jj, kk;
+    int en = bsize * (n/bsize);
+    for(i = 0; i < n; i++){
+        for(j = 0; j < n; j++){
+            C[i][j] = 0.0;
+          }
+      }
+    for(kk = 0; kk < en; kk+=bsize){
+        for(jj = 0; jj < en; jj+=bsize){
+            for(i = 0; i < n; i++){
+                for(k = kk; k < kk+bsize;k++){
+                    r = A[i][k]
+                    for(j = jj; j < jj+bsize;j++){
+                        C[i][j]  += r*B[k][j];
+                      }
+                  }
+              }
+          }
+      }
+    /* Handle the remainder of i, j, and k */
+    for (i = 0; i < n; i++) {
+        for (k = 0; k < n; k++) {
+            /* Only run this if we are in the 'fringe' zones */
+            if (i >= en || k >= en) { 
+                r = A[i][k];
+                for (j = 0; j < n; j++) {
+                    C[i][j] += r * B[k][j];
+                }
+            } else {
+                /* If i and k are in the safe zone, we still need to check j */
+                r = A[i][k];
+                for (j = en; j < n; j++) {
+                    C[i][j] += r * B[k][j];
+                }
+            }
+        }
+    }
+}
+
+This is just dividing 

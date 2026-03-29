@@ -1,0 +1,51 @@
+
+Elf file type is EXEC (Executable file)
+Entry point 0x400360
+There are 13 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset             VirtAddr           PhysAddr
+                 FileSiz            MemSiz              Flags  Align
+  PHDR           0x0000000000000040 0x0000000000400040 0x0000000000400040
+                 0x00000000000002d8 0x00000000000002d8  R      0x8
+  INTERP         0x0000000000001000 0x0000000000401000 0x0000000000401000
+                 0x000000000000001c 0x000000000000001c  R      0x1
+      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+  LOAD           0x0000000000000000 0x0000000000400000 0x0000000000400000
+                 0x000000000000048d 0x000000000000048d  R E    0x1000
+  LOAD           0x0000000000001000 0x0000000000401000 0x0000000000401000
+                 0x0000000000000240 0x0000000000000240  R      0x1000
+  LOAD           0x0000000000001e38 0x0000000000402e38 0x0000000000402e38
+                 0x00000000000001d8 0x00000000000001e0  RW     0x1000
+  DYNAMIC        0x0000000000001e48 0x0000000000402e48 0x0000000000402e48
+                 0x0000000000000190 0x0000000000000190  RW     0x8
+  NOTE           0x0000000000000318 0x0000000000400318 0x0000000000400318
+                 0x0000000000000024 0x0000000000000024  R      0x4
+  NOTE           0x00000000000011e0 0x00000000004011e0 0x00000000004011e0
+                 0x0000000000000040 0x0000000000000040  R      0x8
+  NOTE           0x0000000000001220 0x0000000000401220 0x0000000000401220
+                 0x0000000000000020 0x0000000000000020  R      0x4
+  GNU_PROPERTY   0x00000000000011e0 0x00000000004011e0 0x00000000004011e0
+                 0x0000000000000040 0x0000000000000040  R      0x8
+  GNU_EH_FRAME   0x0000000000001128 0x0000000000401128 0x0000000000401128
+                 0x000000000000002c 0x000000000000002c  R      0x4
+  GNU_STACK      0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000000000 0x0000000000000000  RW     0x10
+  GNU_RELRO      0x0000000000001e38 0x0000000000402e38 0x0000000000402e38
+                 0x00000000000001c8 0x00000000000001c8  R      0x1
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     
+   01     .interp 
+   02     .note.gnu.build-id .init .text .fini 
+   03     .interp .gnu.hash .dynsym .dynstr .gnu.version .gnu.version_r .rela.dyn .rodata .eh_frame_hdr .eh_frame .note.gnu.property .note.ABI-tag 
+   04     .init_array .fini_array .dynamic .got .got.plt .data .bss 
+   05     .dynamic 
+   06     .note.gnu.build-id 
+   07     .note.gnu.property 
+   08     .note.ABI-tag 
+   09     .note.gnu.property 
+   10     .eh_frame_hdr 
+   11     
+   12     .init_array .fini_array .dynamic .got .got.plt 
