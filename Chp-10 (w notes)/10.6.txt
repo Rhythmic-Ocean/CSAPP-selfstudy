@@ -1,0 +1,114 @@
+10.6 Reading file metadata:
+  -we can use 2 functions to do that, their prototypes:
+    #include<unistd.h>
+    #include<sys/stat.h>
+    int stat(const char* filename, struct stat *buf);
+    int fstat(int fd, struct stat *buf);
+
+    both of them fill up the struct stat *buf, but stat takes the filename and fstat takes the descriptor.
+    the struct stat's prototype looks like this:
+      /* Metadata returned by the stat and fstat functions */
+        struct stat {
+          dev_t st_dev; /* Device */
+          ino_t st_ino; /* inode */
+          mode_t st_mode; /* Protection and file type */
+          nlink_t st_nlink; /* Number of hard links */
+          uid_t st_uid; /* User ID of owner */
+          gid_t st_gid; /* Group ID of owner */
+          dev_t st_rdev; /* Device type (if inode device) */
+          off_t st_size; /* Total size, in bytes */
+          unsigned long st_blksize; /* Blocksize for filesystem I/O */
+          unsigned long st_blocks; /* Number of blocks allocated */
+          time_t st_atime; /* Time of last access */
+          time_t st_mtime; /* Time of last modification */
+          time_t st_ctime; /* Time of last change */
+        };
+
+    only st_size and st_mode need to be known for now.
+      st_size to determine how many bytes the size is
+      st_mode to determine the mode and file type of this file
+        to determine the file type we can use the following functions:
+          S_ISREG(m); -> is it a regular file?
+          S_ISDIR(m); -> is it a directory?
+          S_ISSOCK(m); -> is it a network socket?
+
+
+      example:
+        int main(){
+          struct stat st;
+          const char* filename = "myFile.txt";
+          stat(filename, &st);
+          if(S_ISREG(st.st_mode))
+            printf("Regular.\n");
+          else if(S_ISDIR(st.st_mode))
+            printf("Directory\n");
+          else         }
+            printf("Other\n");
+          if(st.st_mode & S_IRUSER)
+            printf("User cand read\n");
+          else
+            printf("User cannot read\n");
+          return 0;
+        }
+
+10.7 Reading Directory Contents:
+  -we can use a function to open a directory with it's name,
+    prototype:
+     #include <sys/types.h>
+     #include<dirent.h>
+     DIR *opendir(const char* name);
+      
+      returns: pointer to handler on ok
+                NULL on error
+      DIR is a stream, a stream in linux systems is a data structure that only allows sequential access, the bit exception being file stream where u can move back and forth. You can
+        do that in DIR stream too, but u can't do it as arbitarily, you first need a fix place as a book mark and then u can come back here any time. 
+        however the same is not possible for stdin or network streams, once u miss it, it's gone
+
+  -we can sequentially read the files in the directory with dirent():
+    prototype:
+      #include <dirent.h>
+      struct dirent *readdir(DIR *dir);
+
+        each call to readdir returns pointer to next directory entry
+
+      struct dirent looks somethingl ike this for a basic linux system:
+        
+        struct dirent{
+          ino_t d_ino; /*dnode number*/
+          char d_name[256]; /*filename*/
+        }
+
+    so DIR* is basically a list of dirent, or a tble with one column containing filename and other it's corresponding ino_t
+    ino_t d_ino is basically a typedef of an unsigned int, it's a location in a different data structure that stores the actual info about files
+
+    NOTE: readdir return NULL on both error error and on reaching EOF, so the only way to check if it's an error is by checking if errno changed, like:
+
+    errno = 0;
+      while(readdir(/*sm stuff*/) != NULL){
+        //do readdir stuff
+      }
+    if(errno != 0){
+        //error happened!!
+    }
+
+  -we can then close the directory
+    #include <dirent.h>
+    int closedir(DIR* dir);
+      return 0 on success and -1 on failure
+
+    example:
+      int main(){
+        const char* fileName = "name_dir";
+        DIR * dir;
+        struct dirent * file;
+        dir = opendir(filename);
+        errno =0;
+        while((file = readdir(dir)) != NULL){
+          printf("File found %s\n", file->d_name);
+        }
+        if(errno != 0){
+          unix_error("readdir error");
+        }
+        closedir(dir);
+        return 0;
+      }
