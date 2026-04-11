@@ -1,0 +1,108 @@
+10.1 Unit I/O
+  -All i/o devices in a linux device is treated like a file and a file is just a sequence of bytes
+  -Opening file: An application announces it's intention to access some i/o file by asking kernel to open a file.
+                 The kernel gives it a discriptor which can be used to access the file, the kernel keep track of everything that's happening in opern file while our application just 
+                    need to keep track of the discriptor
+                 discriptor is a non neg number
+                 each process comes into life with three open file, stdin (discriptor 0), stdout (discriptor 1), stderr( discriptor 2)
+                 STDIN_FILENO, STDOUT_FILENO, and STDERR_FILENO in <unistd.h> can also be used instead of explicit descriptor numbers
+
+  -Changing current file position: The file position k is maintained by kernel (said above the application just gotta keep track of descriptor)
+                                   Kernel initially sets it to 0
+                                   application can have the position set to some other number n by using seek operation
+
+  -Read operation: reads n bytes starting form starting position k from file to memory where n > 0
+                   givn file size m, reading past m (having cursor at k >=m) triggers EOF condition (there's no literal EOF in the file!!)
+                   similariy write op writes n bytes starting position k
+
+  -Closing file: when applicaiton is finished it asks the kernel to close it
+                 the kernel responds by freeing the data structure and restoring the descriptor in the pool of available descriptor
+                 if process is terminated early, the kernal automatically does the closing!
+
+10.2 Files:
+  -In linux files are of two types:
+    regular files: further divided into two types, text and binary files. 
+                    text file -> only ASCII/ UNICODE chars
+                    binary files -> everything else!
+    directory: file containing links to other files, each link mapping to a file with a file name, (could be another directory)
+               each contains at least 2 entries, . meaning same file and .. meaning previous folder 
+               can make new one with mkdir, view content with ls and delete with rmdir
+    socket : file used to communicate with another process across the network
+
+    others: named pipes, symbolic links, and character and blocked devices etc..
+
+  -everything is organized under a single directory hierarchy under root directory /
+  -each process has it's own current working directory (cwd) ehich can be changed with cd
+  -abs path name: starting from root director (/) -> /home/Desktop/CSAPP/chp-9/9.1.txt
+  -relative path name: starting from cwd: chp-9/9.1.txt
+
+10.3
+  opening and closing files:
+    opening:
+      #include <sys/types.h>
+      #include<sys/stats.h>
+      #include <fnctl.h>
+      int open(char* filename, int flags, mode_t mode);
+      
+      return value : returns the discriptor of the open file, always returns the lowest possible number, so if it's the first file opened after program runs the return is usually 3
+                      cuz 0 -> stdin, 1 -> stdout, 2 -> stderr
+      arguments:
+        filename: name of the file
+        flags: regarding read/write permission and how u wanna do that
+          O_RDONLY : read only
+          O_WRONLY: write only
+          O_RDWR: both read write
+
+          we can also OR the above flags with the following based on what we wanna do:
+          O_CREATE: create the file if it doesn't exist, it's truncated (empty) version
+          O_TRUNCATE: if file exist truncate (empty) it
+          O_APPEND: before each write, set the position to the end of the file
+
+        modes: giving read/write permission for the new file (ONLY USEFUL IF YOU ARE THE ONE MAKING THE FILE!!! ELSE OS IS GONNA IGORE IT, JUST PUT 0 IF U R 100% NOT THE MAKER)
+          S_IRUSR - user can read the file
+          S_IWUSR - user can write the file
+          S_IXUSR - user can execute the file
+
+          S_IRGRP - members under use grp can read the file
+          S_IWGRP - members under use grp can write the file
+          S_IXGRP - members under use grp can execute the file
+
+          S_IROTH - anyone can read this file
+          S_IWOTH - anyone can write this file
+          S_IXOTH - anyone can execute this file
+
+      unmask(mode_t mode):
+        output - void
+        arguments:
+            has same arguments as modes above. You call it anytime inside a process and any subsequence file creation will not have the arguments mode turned on.
+            eg:
+              #define DEF_MODE S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP|S_IROTH|S_IWOTH
+              #define DEF_UMASK S_IWGRP|S_IWOTH
+              umask(DEF_UMASK);
+              fd = Open("foo.txt", O_CREAT|O_TRUNC|O_WRONLY, DEF_MODE);
+
+                but since we have S_IWGRP|S_IWOTH as unmask those stuff will not go thru open's mode arugment
+
+      closing:
+        #include <unistd.h>
+        int close(int fd);
+
+        double closing a descriptor results in error
+
+10.4 Reading and writing:
+  prototype:
+    #include <unistd.h>
+    ssize_t read(int fd, void* bf, size_t n);
+    ssize_t write(int fd, const void* bf, size_t n);
+
+    fd -> the fine descriptor
+    bf -> memory buffer the file reads from(in case of write) or writes into (in case of read)
+    n -> number of bytes to read or write
+
+
+
+
+        
+                
+
+  

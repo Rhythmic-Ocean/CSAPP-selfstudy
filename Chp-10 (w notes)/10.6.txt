@@ -112,3 +112,53 @@
         closedir(dir);
         return 0;
       }
+
+10.8 Sharing files:
+  Three things to keep in mind:
+    Descriptor Table: Each process has one of it's own. It's entries are indexed by the descriptor and each entry points to an entry in the file table.
+    File Table: All process shares this. Each entry contains the current file position and the reference count for number of applications it's being referenced by as well a pointer
+      for entry to v-node table
+                closing a descriptor for certain file in each process decreses the reference count and when it reaches 0, the kernel closes the file
+    V-node table: Contains most of the stuff displayed by the stat() and fstat() function.
+                  Also shared by all processes
+
+    NOTE: Defferent decriptor can point to the same file as well, that would mean different entries in file table but the same entry in the v node table,
+            eg: multiple open() for same file means we need different file table to maintain the current file position and few other stuffs but can share same vnode table
+
+    NOTE: When we make a child with active entries in a process's descriptor table, then the child will duplicate the parent's descriptor table. However each descriptor entry will
+      still point to the same file table entry and in turn share the same file poisiton which is very important!!!
+
+10.9 I/O Redirection:
+  -similar to $ ls > file.txt
+              in the terminal. Redirects ls's output to file.txt
+  -we can acheive something similar using dup2() function:
+    prototype:
+      #include <unistd.h>
+      int dup2(int oldfd, int newfd); 
+        
+        arguments:
+          oldfd -> old file descriptor where to copy this from
+          newfd -> new file descriptor where to copy things to
+
+        returns:
+          the new file descriptor where the things were copied to on success -1 on error
+
+      functionality:
+        copies content of old descriptor into the new descriptor entry in the process's descriptor table
+        If there already exists some content in newfd place (some open file) then that's first closed before getting replaced by the kernel
+        now since two descriptor point to the same file, the reference count in the file table for that file's entry has increased by one
+
+    example:
+      if we do: dup2(4, 1); then we are replacing some the stdout's entry in the descriptor table with whatever is the entry in that descriptor table
+      In doing so, from now on any output written to stdout will instead be written to that file that originally had entry in just descriptor 4
+
+10.10 Standard I/O library:
+  Normal C file stuff, FILE is a stream too, we have fopen() fclose(), fread(), fwrite(), fgets() and fputs() etc..
+  FILE is an abstraction for file descriptor and a stream buffer like rio_linenb stuff. letting us read/ write more effeciently
+  eg: If getc is called again and again, the stream buffer helps as it's filled to the brim on first getc call and fill only when it's empty
+
+
+10.11 Which one to use?:
+  -use standard i/o wheverever possible EXCEPT IN NETWORK PROgRAMMING
+  -don't use scanf and rio_readlinenb to read binary files,
+  -use rio i/o for network programming instead of standard i/o

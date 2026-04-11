@@ -1,0 +1,130 @@
+WEB SERVERS
+
+A NOTE ON GET AND POST REQUESTS:
+  As the name suggests, it's ONLY for http/s requests not response
+  get request means the request is appended as a part of URL
+  A get request DOES NOT have a request body, a post request does
+  content of post requst goes to the request body!
+  the content of the post request is directly fed to CGI process's stdin, so in this case the 
+    stdin should be pointed to the connection find descriptor too!
+
+11.5.1 Web Basics
+  -Web client and servers interact using a text based application level protocol known 
+    as HTTP (hypertext transfer protocol).
+  -Web browser opens connection to internet and req content, webserver responds and   
+    closes the connection, browser reads it and displays it on screen
+  -HTTP serves HTML program/page unlike FTP which is just for files
+
+11.5.2 Web Content:
+  -For web clients and servers, content is a sequence of bytes with an associated MIME 
+    (multipurpose internet mail extension) type. You can find the MIME type of a 
+    content at it's header. Example:
+      text/html -> HTML Page
+      text/plain -> Unformatted text
+      application/postscript -> postscript docs
+      image/gif -> binary image encodedi n gif format
+      inmage/png -> same in png
+      image/jpeg -> same in jpeg format
+
+  -Two ways to deliver content:
+    static content delivary: fetch disk file and return it as it is
+    dynamic content delivery: output is produced at runtime and by an executable and it's returned
+  
+  -every piece of content returned by the web server is associated w somefile it manages and each
+    of these files have uniquenames called URL (universal resource locator)
+    eg:
+      for static content:
+          www.google.com:80/index.html
+            identifies html file called /index.html in internet hostwww.google.com that is managed
+              byweb server listening to port 80
+            port number is optional web request defaults to 80
+
+        for dynamic/executable content:
+            http://bluefish.ics.cs.cmu.edu:8000/cgi-bin/adder?15000&213
+              here it identifies executablecalled cgi-bin/adder and it's calledwith args 1500 and  
+                213
+
+  -the client uses the prefix (before /) to find the server and server uses everything after to 
+    find files and everything else
+      prefix -> www.google.com:80 (for client)
+      suffic -> /index.html (for server)
+
+  -there is no standard rule for determining weathera URL refers to static or dynamic content, each
+    server has it's own rule for the files it manages
+  -the initial / is the minimum and denotes the home directory not linux root
+
+11.5.3 HTTP Transactions:
+  we can do:
+    telnet www.aol.com 80
+      -to poke at port 80 of aol.com server
+      -it prints of 3 lines telling us we r connected
+      -then we need to give out request, each line must be followed by '\r\n' (enter key) to 
+        append it to the return value and at last should be an empty line to initiate the request  
+        transaction
+      -the server will reply with http response and cose connection
+
+  -HTTP request:
+    -consist of request line followed by zero or more request headers. 
+      -The request line has the form:
+        method URI version
+          -about each component:
+            -method: there are many like POST, GET, OPTIONS, HEAD, DELETE, TRACE etc...
+            -URI : the suffix corresponding the URL, like /index.html
+            version: which version of html, HTML/3 is the latest
+      -The request header (which could be zero or many) is of form:
+        header-name: header-data
+          there are many types and it's all optional. But there one that's hostname that required
+            in all HTTP/1.1 
+
+          there are many other header types too
+        
+      -this is then followed by a blank space
+
+  -HTTP response
+    -consist of response line followed by zero or more response header followed by a empty line 
+      (just like request stuff) and this is then followed by the response body (the html stuff)
+    -the response line has form:
+      version status-code status-message
+        eg: HTTP/1.1 200 OK (example should be enough exp)
+    -the response header followin gives us additional info about the response like:
+      Content-Type (the MIME type of the content)
+        eg: Content-Type: text/html
+      Content-Length : (hwever many bytes)
+
+    -this is followed by a empty line then the response body
+
+11.5.4 Serving Dynamic Content:
+  #client passing stuff to server
+  -Ways of client passing args to server, server passing args/info to child and child sending out
+    it's output is addressed by de facto standard called CGI (Common Gateway Interface)
+  -Args are passed to server from client thru URI in the URL, the things following ?, and space is
+    %20 etc..
+  -server receives args like this:
+    GET /cgi-bin/adder?1500&213 HTTP/1.1
+  #server passing arguments to child
+    -it calls fork to create a child porcess and calls execve to run the /cgi-bin/adder program in
+      context of child
+    -porgrams are also called FI prog bucit obey CGI standards
+    -before execv called the child's QUERY_STRING env var is set to 15000&213 which adder program
+      references at runtime thru getenv
+  #server passing other info to child:
+    -there are multiple CGI env variables that a CGI program can expect to be set when it runs
+      QUERY_STRING -> program arguments
+      SERVER_PORT -> Port that the parent is listening on
+      REQUEST_METHOD -> GET or POST
+      REMOTE_HOST -> Domain name of client
+      REMOTE_ADDR -> Dotted decimal IP address of client
+      CONTENT_TYPE -> POST only: MIME type of the req body
+      CONTENT_LENGTH -> POST only: Size in bytesof the req body
+  #child sending it's output:
+    -CGI program sends it's dynamic content to the standard output BUT before the child process 
+      loads and runs the program it uses the Linux dp2 function to redirect standard output to 
+      connection descriptor. 
+    -Since parent does not know what type of content the child generates, the child is responsible
+      for for generating the Content-type and Content-length response headers as well as the empty
+      space cuz the parent doesn't know where the content end
+
+
+
+
+

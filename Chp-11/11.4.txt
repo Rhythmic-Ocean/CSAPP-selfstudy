@@ -1,0 +1,208 @@
+11.4 The Sockets Interface
+  -set of functions used in conjunction with Unix I/O to build network applications
+
+11.4.1 Socket Address Structures
+  -The socket address struct:
+    struct sockaddr_in{
+      uint16_t sin_family; /*Protocol family, always AF_INET for this struct*/
+      uint16_t sin_port; //port orderin network byte order
+      struct in_addr sin_addr; //ip addr in n/w byte order
+      unsigned char sin_zero[8]; //pad to sizeof(struct socketaddr) for typecasting
+    }
+    (we have sockaddr_in6 for ipv6) 
+
+    struct sockaddr{
+        uint16_t sin_family; //protocol family
+        char sa_data[14]; //address data
+      }
+
+  NOTE; sockaddr and sockaddr_in have the same size, to they can be type casted into 
+    eachother. The idea was to create a generic socket type (sockaddr) that can be  
+    type casted into any other socket type. (ipv4 or ipv6 or even ipx). But they didn't
+    have void* back in the day to act like generic pointers
+
+  NOTE: unisgned char sin_zero[8] is padding to make it same sizeas sockaddr, and 
+    sockaddr is of that size because ipv6's struct is of that size too (I assume)
+
+  NOTE: to simplify we will for now typedef sockaddr
+  typedef struct sockaddr SA;
+
+11.4.2 The socket functions:
+  -used to create socket descriptor:
+    prototype:
+    #include <sys/types.h>
+ 
+ #include <sys/socket.h>
+
+    int socket(int domain, int type, int protocol);
+
+    to have socket as end point of a connection we call this function with this 
+    hardcoded values:
+      int clientfd = socket(AF_INET, SOCK_STREAM, 0);
+  NOTE: instead of supplying naked const, use getaddrinfo  to supply the args to 
+    this fnc.
+      SOCK_StReAM -> we are endpoint for a connection with TCP, there's SOCK_DGRAM
+        which requests UDP connection faster but unreliable
+      0-> means use default protocol, like for sock stream, icp/ip is default
+
+      the clientfd descriptor by the socket function is only partially opnened
+
+
+11.4.3 The connect function:
+  to establish actual connection with THE SERVER BY THE CLIENT:
+    int connect(int connectfd, const struct sockaddr* addr,socklen_t addrlen);
+      arguments:
+        connectfd -> the one we got from socket() function
+        const struct sockaddr* -> destination sockaddr
+        addrlen -> length of sock addr based on if it's ipv4 or ipv6
+
+    NOTE: this function is blocking until either connection is established or an error
+      occurs. The resulting connection is characterized by:
+      (x:y, addr.sin_addr:addr.sin_port)
+    NOTE: instead of supplying naked const, use getaddrinfo  to supply the args to 
+      this fnc.
+
+11.4.4 The bind function
+  used by the server to ask the kernel to associate ther server's socket address  in 
+  addr with socket descriptoer sockfd. NOT REQ IN CLIENT CUZ NOBODY CARES WHICH PORT
+  THE CLIENT USES FOR COMMUNICATION!!
+  prototype:
+    #include<sys/socket.h>
+    int bind(int sockfd, const struct sockaddr* addr, socklen_t ddrlen);
+  
+    returns 0 f ok -1 on error
+
+11.4.5 The listen function;
+  while the client is actively looking for connection,servers are passive and wait for
+    connection requests from client
+  prototype:
+  #include,sys/socket.h>
+  int listen(int sockfd, intbacklog);
+
+  return 0 if ok -1 on error
+
+it's created once and eists for thelifetime of the server, the 
+
+11.4.6 The accept function
+  waiting for connection request by client using accept function
+  prototype:
+    #include<sys/socket.h>
+    int accept(int listenfd, struct sockaddr *addr, int *addrlen);
+    
+    arguments:
+      listenfd: listerner socket file descriptoer
+      addr: pointer to an emptry sockaddr type, accept will fill it up 
+      addrlen: pointer to an empty int, accept's gonna fill it up
+
+    addr -> fills up client's socket address
+    addrlen -> fills based on if client's socket is ipv4 or ipv6
+
+      returns:
+        int -> returns connected descriptor, thru which server can communicate w the
+          client
+
+NOTE: listener descriptoer is created once and serves for the lifetime of the server
+      connector descriptoer is created each time the server accepts a client 
+      connection
+
+11.4.7 Host and Service Conversions
+  linux provides sm powerful functions called getaddrinfo and getnameinfo for 
+    conversion back and forth betwene binary socket addr and string represations of
+    host names
+
+  -getaddrinfo:
+  prototype:
+ #include<sys/types.h>
+    #include<sys/socket.h>
+    #include<netdb.h>
+
+    int getaddrinfo(const char* host, const char *service, const struct addrinfo *
+      hints, struct addrinfo **result);
+
+    returns 0 on OK, non zero code on error
+
+    converts str rep of hostnames (host), service name, and port number into socket 
+      addr struct. 
+    -when a client calls this, the server could have multiple socketaddr structs, like
+        getaddrinfo("google.com", "80", &hint, &result);
+    -google.com's port 80 has several corresponding struct address, to get all of it
+      we pass in a &result which is addinfo's linked list and each element in the list
+      points to a valid socket for given strings.
+
+    -Then we can traverse thru that list and try each one (most likely first one's 
+    valid, but just in case) until we successfully connect 
+
+    -hint is to give the function some hint regarding which socket it should go for
+    first and try to connect it with. Only the ai_family, ai_socktype, ai_protocol, 
+      and ai_flags fields can be set. Others must be zero or null
+
+    addrinfo struct:
+
+    struct addrinfo{
+      int ai_flags;
+      int ai_family;
+      int ai_socktype;
+      int ai_protocol;
+      char *ai_canonname;
+      size_t ai_addrlen;
+      struct sockaddr *ai_addr;
+      struct addrinfo *a_next;
+    }
+
+
+    -by defalt getaddrinfo can return both ipv4 and ipv6 socket addresses, setting 
+      ai_family to AI_INET in hint restricts the list to ipv4 and AI_INET6 means ipv6
+    -ai_flags can be set to filter the linked list further using the folling (can be 
+      ORed):
+      AI_ADDRCONFIG: if u wanna have only ip type compatable with the host be returned
+        like if u r ipv4 it will make getaddrinfo filter by ipv4 and so on  
+      AI_CANONNAME: NULL by default but if we set this flag then it instructs 
+        getaddrinfo to point the ai_cannonname field in the first addrinfo structure 
+      AI_NUMERICSERV: by default the  const char *service arg can be service name 
+        or port number, this forces that to be a port number
+      AI_PASSIVE: makes getaddrinfo retun socket address that can be used by server
+        as listening sockets. IF YOU WANT THIS HAVE THE HOST (the first one) arg as
+        NULL. The address feild in teh resulting socket addr will be a wild card
+        address which tells the kernel that the server will acept requests to any
+        IP address for this host. (NOTE ANY IP ADDR, if case of multiple ips NOT ANY
+        PORTS!!!)
+    -after we get our result in result, we can iterate thru it and pass appropriate 
+      args to al functions we desire, like ai_family, ai_socktype and ai_protocol 
+      directly to socket() and so on...
+
+    void freeaddrinfo(struct addrinfo *result); -> gotta free the linked list after we
+      are done w it
+
+    const char* gai_strerror(int errcode); -> if u get error this gives string output
+
+
+  getnameinfo FUnction:
+    prototype:
+      #include <sys/socket.h>
+      #include <netdb.h>
+
+      int getnameinfo(const struct sockaddr *sa, socklen_t salen, char *host, size_t 
+        hostlen, char *service, size_t servlen, int flags);
+
+      sa -> socket address to be translated
+      salen -> size of the socket addr struct
+      host -> buffer where transalted str host name will be placed
+      service -> buffer where translated str service name string will be placed
+      hostlen -> size of host buffer in bytes
+      servlen -> size of service buffer in bytes
+
+      if we don't want hostname put host as NULL and hostlen as 0,similar for service
+        but one gotta be seHt
+
+      for flags, we can OR the following:
+          NI_NUMERICHOST: instead of host name "google.com", we get it's IP in string,
+            skips dns lookups to a little faster
+          NI_NUMERICSERV: getnameinfo will look into /etc/service to get the service
+             name of the port, will skip this and just give port number
+
+11.4.8 Helper Function for the Socket Interface (implemented in csapp.h so gotta implement it myself)
+  -just wrappers for getnameinfo and getaddrinfo to make our lives easier
+    1) open_clientfd(char *hostname, char *port);
+      
+      establises connection with a server with given hostname on given port, returns 
+        the socket descriptoer on success, -1 on error

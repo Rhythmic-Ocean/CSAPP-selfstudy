@@ -118,6 +118,10 @@
   -the RIO library is thread safe in the sense that multiple instances of the function call in different thread will not use a shared stuff (like the rio_t data structure, each will
       have to make their own), however if they try use the same descriptor then it's still thread unsafe!!!
 
+  If u need formatted output use sprintf
+
+
+NOTE: DID NOT UNDErSTAND THE WHY OF STANDARD I/O BEING UNUSABLE!!!
 
 
         

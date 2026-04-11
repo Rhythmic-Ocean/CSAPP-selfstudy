@@ -1,0 +1,43 @@
+11.1 The Client-Server Programming Model
+  -here thre's server process, and one or more client process and server provides service to the client thru resources it has access to
+  eg:a Web server manages a set of disk files that it retrieves and executes on behalf of clients. An FTP server manages a set of disk files that it stores and retrieves for clients. 
+      Similarly, an email server manages a spool file that it reads and updates for clients.
+  They rely on transactions to do stuff eg:
+    when a browser client needs smthing, it intitates a request
+    the server gets it uses it resources to do sm processing for the client and returns response
+    the client receives the resource and manupilate it on behalf of the user
+  NOTE: the web transactions is not atomic like database transactions
+
+11.2 Network
+  -To a host, a network is just another I/O device that serves as a source and sink for data
+  -Network adaptor is connected via an expansion slot and the data is copied from the adaptor across the I/O memory bus thru DMA (DIrect memeory access i.e no need for CPU perm to
+     access device memory)
+  -Physically network is hierarchical system organized by geographical proximity, at lowest level we have the LAN:
+    spans a building or campus
+    Ethernet is the most famous example (more on it):
+        Each ethernet segment consists of some wires (usually twisted pairs) and a hub
+        ethernet segment usually span small areas, and all wires are of usually the ame speed, one end connected to host's adaptor and other to hub's port
+        each ethernet adaptor has a globally unique 48 bit address hardcoded in non volatile memory
+        in ethernet hosts deal in chucks of data called frame, a frame has a header bits consisting of source and destination of frame and frame length followed by the payload
+        everyone in the network can see the frame but only destination can read the payload
+        multiple ethernet segments can be connected together with bridges to make bridge ethernet, some wire bridge the bridges while other connect hubs with bridges and computer,  
+          they can be of different speed
+        bridges are a bit cleaver and selectively only move around the fram to hubs if the destination in the frame is rechable
+  -At higher level multiple incompatable LANs can be connected with routers to form the internet / WAN
+    routers has adapater (port) for each n/w it is connected to 
+    internet can be formed with arbitary number of LANs and WANs
+  -note that internet is connecting incompatable groups of LANs and WANs network with a lott of incompatable tech going on, so to manage this a protocol software is implemented in 
+    between to manage communication between these networks. This protocol must provide 2 basic functions:
+      Naming scheme: each LAN has different style for naming hosts, internet protocal smoothens it
+      Delivery mechanism: many networks have incompatable ways of packing bits into frame, internet protocol make it uniform
+      A packet consists of a header, which contains the packet size and addresses of the source and destination hosts, and a payload, which contains data bits sent from the source   
+        host.
+  -Travelling data fron HostA from LANA to Host B of LAN B thru router:
+    -Client A does sys call to copy it's data in vitural address space to the kernel buffer
+    -Protocol software wraps this data round a internet header (making internet packed) followd by frame header. For framer header internet packet is the payload, for interhet packet
+      the data is the payload
+    -then LAN A copies the frame into network
+    -it reaches the router which reads it and passes it to protocol software
+    -it converts the packet by removing LAN 1 frame header and fetching destination frame header and prepending it in place
+    -it then go to LAN B and then HOST B's kernel buffer which does sys call to read it
+

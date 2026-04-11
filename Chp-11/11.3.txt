@@ -1,0 +1,97 @@
+11.3.0 The Global IP Internet (into?)
+  most famous and successful implementation of the internet
+  internet client and server communicate thru a mix of socket function unix i/o functions
+  socket functions are implemneted as sys calls that trap kernel and call various kernel mode functions in tcp/ip
+  TCP/IP is faimily of protocols:
+    IP-> provides naming scheme and delivary mech, basically sends, sending packets known as datagrams from one host to another, it's can be unreliable as it makes no effort to
+      recover lost or duplicated datagrams in the network
+    UDP(Unreliable datagram protocol)-> extends IP slightly so datagram transfer can happen btw processes too instead of just hosts
+    TCP -> is a complex protocol that builds on IP to provide reliable full duplex (bidirectional) connections between processes.
+
+  -each host is mapped to a 32 bit ip address
+  -The set of IP addresses is mapped to a set of identifiers called Internet domain names.
+  -A process on one Internet host can communicate with a process on any other Internet host over a connection.
+
+11.3.1 IP Address:
+  -32 bit and stored under a struct
+  -TCP/IP defines a uniform network byte order which is in big endian
+  -Unix provides functions for convering from big endian to whatevver endian the host system uses:
+      #include <arpa/inet.h>
+
+      uint32_t htonl(uint32_t hostlong); -> converts 32 bit host byte order to n/w byte order
+      uint16_t htons(uint16_t hostshort); -> does same fro 16 bit
+
+      uint32_t ntohl(uint32_t netlong); -> does opposite of htonl
+      uint16_t ntohs(unit16_t netshort); -> does the sam for 16 bit
+
+  -iP address are presendted to use in dotted notation but it's 32 bit address underneath
+    here's the ipv4's data structure:
+      struct in_addr {
+        uint32_t s_addr; /* Address in network byte order (big-endian) */
+      };
+  -Unix provides functions to convert from dotted notation to bianry and vice versa
+    
+      #include <arpa/inet.h>
+
+      int inet_pton(AF_INET, const char* src, void* dst);
+        arguments:
+          AF_INET if ipv4, AF_INET6 if ipv6
+          src points to the string of dotted notation ip
+          dst points to the location of the binary
+        returns:
+          1 on success, 0 on invalid ip type and -1 on other error
+
+        usage example:
+          struct in_addr myIp;
+          const char* strIp = "128.2.210.175";
+          int succ = inet_pton(AF_INET, strIp, &myIp);
+
+      const char* inet_ntop(AF_INET, const void* src, char* dst, socklen_t size);
+        arguments:
+          AF_INET if ipv4, AF_INET6 if ipv6
+          src points to the location of the binary
+          dst points to the char* buffer where we wanna store the string it spits out
+          socklen_t size: size of the buffer, so in case of overflow it won't corrupt the memory but just throw error
+
+        return:
+          pointer to the place where resulting string is stored on success NULL on error
+
+        usage example:
+          char* buf = malloc(15*sizeof(char));
+          struct in_addr* myIp = malloc(sizeof(struct in_addr));
+          myIp->s_addr = 0xA7787930
+          const char* strIp = inet_ntop(AR_INET, myIp, buf, 15*sizeof(char));
+
+11.3.2 Internet Domain Names:
+  -The naming is in hierarchy:
+      -the top root is unnamed, then we have edu, gov, net, as first level, 
+      -then we have mit (like mit.edu) cmu(cmu.edu), amazon(amazon.com), which is second level domain names
+      -then we have something like cs.cmu.edu as thrid domain name
+      -ics.cs.cmu.edu could be fourth and so on...
+  -Each internet hosted host has the locally defined domain name called local host, mapped to loopback address 127.0.0.1
+  -type hostname to get the real domain name (it's fedora for me, but only accessable by other ppl in the LAN)
+  -in simplest case there's one-to-one mapping between domain and host name (like in case of my osu-arena only one server!!)
+  -some cases where multiple domain names point to same IP (like cs.cmu.edu and ece.cmu.edu cuz they have a reverse proxy inside their one server to redirect ppl to other places)
+  -in most cases same domain name map to multiple ips (like google.com), so even if one server catches fire others are still running as failsafe. 
+
+11.3.3 Internet Connections
+  -Servers communicate by sending and receiving bytes over connections
+  -It's point to point i.e it connects a pair of processes 
+  -it's full duplex, i.e data can flow in both directions
+  -Sockect is end point of a connection, with each socket having a corresponding socket address
+  -Socket address consist of internet address (IP address) and a 16 bit internet port address
+  -For client the socket addr is assigned by the kernel automatically whe client makes connection req, this is known as ephemeral port (cuz temporary)
+  -But for server, the port address is some well known port address that permanantly associated with the service, lik 80 for http, 25 ofr mail (smpt) etc you can view more by looking into a file called services inside /etc/ folder
+  -A connection is uniquely identifiable by the socket address of it's two end points, and it comes as a tuple:
+    (cliaddr:cliport, servaddr:servport)
+
+  eg: for client the socket addr could be:
+    128.2.194.242:51213 -> here 51213 ia ephemeral port by kernel
+    for server side the socket addr could be:
+      208.216.181.15:80 where 80 is a well known port
+
+  So the connection between this client and server is uniquely identified by this socket pair:
+    (128.2.194.242:51213, 208.216.181.15:80)
+        
+
+  
