@@ -42,9 +42,9 @@ Memory Mapping
           length -> length of memory requested in bytes
           prot -> combination of bits describing access permission of this memory set:
             PROT_EXEC -> is executable
-            PROC_WRITE -> Read/Write perm
-            PROC_READ -> Read only perm
-            PROC_NONE -> not accessable
+            PROT_WRITE -> Read/Write perm
+            PROT_READ -> Read only perm
+            PROT_NONE -> not accessable
 
           flags -> combo of bits describing the memory's nature:
             MAP_ANONA -> Maps as anonymous file, does deman zero paging
@@ -60,6 +60,10 @@ Memory Mapping
             fd = 0 -> stdin
                  1 -> stdout
                  2 -> stderr
+
+      NOTE: we can close the file descriptor fd right after and the mapping will still remain 
+        valid, it's cuz just like file descriptpr, mmap is another pointer to function and
+        it will remain valid untile the reference count becomes zero
 
           offset -> offset for the file we wanna map into our virtual memory. For a 100KB file, we wanna map the last 4KB we set this as 96*1024 and it will map the last 4KB in some
                     random spot of our virtual memory if start is NULL, else it will just map the given address in start
